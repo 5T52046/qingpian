@@ -605,6 +605,10 @@ struct MediaPreviewView: View {
                         width: isScrubbing ? 0 : 36,
                         height: isScrubbing ? 0 : 36
                     )
+                    // Clip the 36 pt icon to its animating frame, otherwise
+                    // it spills out of the collapsed slot for a frame while
+                    // the button grows back after a scrub.
+                    .clipped()
                     .opacity(isScrubbing ? 0 : 1)
 
                 progressBar
@@ -615,6 +619,10 @@ struct MediaPreviewView: View {
                         width: isScrubbing ? 0 : 36,
                         height: isScrubbing ? 0 : 36
                     )
+                    // Clip the 36 pt icon to its animating frame, otherwise
+                    // it spills out of the collapsed slot for a frame while
+                    // the button grows back after a scrub.
+                    .clipped()
                     .opacity(isScrubbing ? 0 : 1)
             }
         }
