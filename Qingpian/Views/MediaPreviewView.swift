@@ -68,6 +68,7 @@ struct MediaPreviewView: View {
     /// followed by a sideways fling still counts as a dismiss.
     @State private var maxPullHeight: CGFloat = 0
     @State private var hidesChrome = false
+    @Namespace private var controlsGlassNamespace
     @State private var chromeAutoHideTask: Task<Void, Never>?
     @State private var statusBarHiddenClaimID = UUID()
 
@@ -568,6 +569,12 @@ struct MediaPreviewView: View {
     }
 
     private var videoControls: some View {
+        GlassEffectContainer(spacing: 0) {
+            controlsBody
+        }
+    }
+
+    private var controlsBody: some View {
         VStack(spacing: isScrubbing ? 8 : 0) {
             if isScrubbing {
                 HStack(spacing: 8) {
@@ -585,9 +592,12 @@ struct MediaPreviewView: View {
                 // this the row also stretches vertically and steals the
                 // capsule's spare height, pushing the track to the bottom.
                 .fixedSize(horizontal: false, vertical: true)
-                // Same curve as the capsule: a separate spring here made the
-                // row fade/slide on its own timeline and read as a trail.
-                .transition(.opacity)
+                // Fade in with the capsule, but disappear instantly on
+                // release: a fading row lingers inside the shrinking capsule
+                // and reads as a ghost over the buttons.
+                .transition(
+                    .asymmetric(insertion: .opacity, removal: .identity)
+                )
             }
 
             // The buttons stay in the hierarchy and collapse to zero width,
@@ -629,6 +639,7 @@ struct MediaPreviewView: View {
         // built-in press highlight/scale reads as a glow trail while the
         // capsule is resizing around the dragging finger.
         .appGlass(in: Capsule(), interactive: false)
+        .glassEffectID("preview.videoControls", in: controlsGlassNamespace)
         .animation(controlsMorphAnimation, value: isScrubbing)
         .accessibilityIdentifier("preview.videoControls")
     }
