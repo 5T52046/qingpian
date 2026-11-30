@@ -1,0 +1,76 @@
+name: Qingpian
+options:
+  bundleIdPrefix: com.edy
+  deploymentTarget:
+    iOS: "27.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CURRENT_PROJECT_VERSION: 1
+    MARKETING_VERSION: 1.0
+    CODE_SIGN_STYLE: Automatic
+    DEVELOPMENT_TEAM: MNBTYXH8KH
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+configs:
+  Debug: debug
+  Release: release
+targets:
+  Qingpian:
+    type: application
+    platform: iOS
+    sources:
+      - path: Qingpian
+    info:
+      path: Qingpian/Info.plist
+      properties:
+        CFBundleDisplayName: 清片
+        CFBundleShortVersionString: "$(MARKETING_VERSION)"
+        CFBundleVersion: "$(CURRENT_PROJECT_VERSION)"
+        # 发布脚本注入；写进 project.yml，xcodegen 重新生成时不会丢。
+        GitCommitHash: "$(GIT_COMMIT_HASH)"
+        LSSupportsOpeningDocumentsInPlace: true
+        UIFileSharingEnabled: true
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.edy.qingpian
+        PRODUCT_NAME: Qingpian
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1"
+    scheme:
+      testTargets:
+        - QingpianTests
+        - QingpianUITests
+  QingpianTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: QingpianTests
+    dependencies:
+      - target: Qingpian
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.edy.qingpian.tests
+        GENERATE_INFOPLIST_FILE: YES
+  QingpianUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: QingpianUITests
+    dependencies:
+      - target: Qingpian
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.edy.qingpian.uitests
+        GENERATE_INFOPLIST_FILE: YES

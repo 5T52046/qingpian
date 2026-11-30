@@ -1,0 +1,12 @@
+.DS_Store
+DerivedData/
+build/
+.build*/
+*.xcuserstate
+xcuserdata/
+
+# Figma design export scratch files
+.figma-export/
+
+# 交接卡为本地状态快照，不随分支入库，避免多分支合并冲突
+Docs/HANDOFF.md

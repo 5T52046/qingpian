@@ -1,0 +1,201 @@
+{
+  "meta": {
+    "name": "Qingpian Design Tokens",
+    "version": "1.0.0",
+    "platform": "iOS",
+    "framework": "SwiftUI",
+    "source": "Qingpian Design System"
+  },
+  "color": {
+    "light": {
+      "brandPrimary": "#08C562",
+      "brandPressed": "#06A953",
+      "brandSoft": "#E8F8EF",
+      "brandText": "#067A45",
+      "canvas": "#F6F7F9",
+      "surfacePrimary": "#FFFFFF",
+      "surfaceSecondary": "#F0F2F5",
+      "textPrimary": "#090B0F",
+      "textSecondary": "#6B717B",
+      "textTertiary": "#999FA8",
+      "divider": "#E8EAEE",
+      "keep": "#08C562",
+      "delete": "#D92D20",
+      "warning": "#F4B400",
+      "info": "#2878FF",
+      "video": "#EF4444",
+      "similar": "#F59E0B",
+      "duplicate": "#EAB308",
+      "otherPhoto": "#6D4AFF"
+    },
+    "dark": {
+      "brandPrimary": "#3BE083",
+      "brandPressed": "#78EEA9",
+      "brandSoft": "#113822",
+      "brandText": "#3BE083",
+      "canvas": "#0B0D10",
+      "surfacePrimary": "#15181D",
+      "surfaceSecondary": "#1D2128",
+      "textPrimary": "#F5F7FA",
+      "textSecondary": "#A8AFBA",
+      "textTertiary": "#727B88",
+      "divider": "#2A2F37",
+      "keep": "#3BE083",
+      "delete": "#FF6B64",
+      "warning": "#FFD45A",
+      "info": "#7AA6FF",
+      "video": "#FF6B64",
+      "similar": "#FFB84D",
+      "duplicate": "#F5D34F",
+      "otherPhoto": "#A78BFA"
+    },
+    "glass": {
+      "lightTint": "#FFFFFF",
+      "lightTintOpacity": 0.68,
+      "darkTint": "#20242B",
+      "darkTintOpacity": 0.72,
+      "borderLightOpacity": 0.72,
+      "borderDarkOpacity": 0.18,
+      "photoOverlayBorderOpacity": 0.16
+    }
+  },
+  "typography": {
+    "display": {
+      "size": 34,
+      "lineHeight": 41,
+      "weight": 700
+    },
+    "pageTitle": {
+      "size": 32,
+      "lineHeight": 38,
+      "weight": 700
+    },
+    "sectionTitle": {
+      "size": 22,
+      "lineHeight": 28,
+      "weight": 700
+    },
+    "cardTitle": {
+      "size": 17,
+      "lineHeight": 23,
+      "weight": 600
+    },
+    "body": {
+      "size": 16,
+      "lineHeight": 24,
+      "weight": 400
+    },
+    "button": {
+      "size": 16,
+      "lineHeight": 22,
+      "weight": 600
+    },
+    "label": {
+      "size": 14,
+      "lineHeight": 20,
+      "weight": 600
+    },
+    "caption": {
+      "size": 12,
+      "lineHeight": 17,
+      "weight": 500
+    },
+    "micro": {
+      "size": 11,
+      "lineHeight": 15,
+      "weight": 600
+    },
+    "metricXL": {
+      "size": 44,
+      "lineHeight": 48,
+      "weight": 700
+    },
+    "metricM": {
+      "size": 24,
+      "lineHeight": 30,
+      "weight": 700
+    }
+  },
+  "spacing": {
+    "1": 4,
+    "2": 8,
+    "3": 12,
+    "4": 16,
+    "5": 20,
+    "6": 24,
+    "8": 32,
+    "10": 40,
+    "12": 48
+  },
+  "radius": {
+    "sm": 10,
+    "md": 18,
+    "lg": 24,
+    "xl": 32,
+    "pill": 999
+  },
+  "size": {
+    "minimumTouchTarget": 44,
+    "primaryButtonHeight": 50,
+    "listRowMinHeight": 56,
+    "topToolButton": 44,
+    "tabBarItemMinHeight": 52,
+    "floatingTabBarHorizontalInset": 16,
+    "floatingTabBarBottomOffset": 8,
+    "pageHorizontalInsetCompact": 16,
+    "pageHorizontalInsetRegular": 20,
+    "maxContentWidth": 720,
+    "cardPaddingStandard": 20,
+    "cardPaddingLarge": 24
+  },
+  "shadow": {
+    "card": {
+      "color": "#000000",
+      "opacity": 0.04,
+      "radius": 8,
+      "y": 2
+    },
+    "floating": {
+      "color": "#000000",
+      "opacity": 0.12,
+      "radius": 30,
+      "y": 8
+    }
+  },
+  "motion": {
+    "press": {
+      "durationMs": 160,
+      "curve": "easeOut"
+    },
+    "tabSelection": {
+      "durationMs": 200,
+      "curve": "easeInOut"
+    },
+    "cardSwipeOut": {
+      "durationMs": 240,
+      "curve": "easeIn"
+    },
+    "cardReset": {
+      "durationMs": 340,
+      "response": 0.34,
+      "dampingFraction": 0.8
+    }
+  },
+  "grid": {
+    "compact": {
+      "columns": 3,
+      "spacing": 4,
+      "cornerRadius": 10
+    },
+    "standard": {
+      "columns": 2,
+      "spacing": 8,
+      "cornerRadius": 18
+    },
+    "immersive": {
+      "columns": 1,
+      "spacing": 16,
+      "cornerRadius": 24
+    }
+  }
+}
