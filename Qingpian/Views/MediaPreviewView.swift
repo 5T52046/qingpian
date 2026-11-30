@@ -581,7 +581,11 @@ struct MediaPreviewView: View {
                 // Match the inset progress bar below so both times sit on
                 // its exact leading/trailing edges while scrubbing.
                 .padding(.horizontal, 16)
-                .transition(
+                // The Spacer makes the row horizontally flexible; without
+                // this the row also stretches vertically and steals the
+                // capsule's spare height, pushing the track to the bottom.
+                .fixedSize(horizontal: false, vertical: true)
+                                .transition(
                     .asymmetric(
                         insertion: .offset(y: -6).combined(with: .opacity),
                         removal: .opacity
@@ -595,14 +599,22 @@ struct MediaPreviewView: View {
             // instead of reading as a second, different bar.
             HStack(spacing: isScrubbing ? 0 : 12) {
                 playButton
-                    .frame(width: isScrubbing ? 0 : 36)
+                    // Collapse height too, otherwise the 36 pt button keeps
+                    // the row tall and leaves phantom space around the bar.
+                    .frame(
+                        width: isScrubbing ? 0 : 36,
+                        height: isScrubbing ? 0 : 36
+                    )
                     .opacity(isScrubbing ? 0 : 1)
 
                 progressBar
                     .padding(.horizontal, isScrubbing ? 16 : 0)
 
                 muteButton
-                    .frame(width: isScrubbing ? 0 : 36)
+                    .frame(
+                        width: isScrubbing ? 0 : 36,
+                        height: isScrubbing ? 0 : 36
+                    )
                     .opacity(isScrubbing ? 0 : 1)
             }
         }
@@ -681,8 +693,11 @@ struct MediaPreviewView: View {
                     }
             )
         }
-        .frame(height: 44)
-        .accessibilityIdentifier("preview.videoProgress")
+        // Hug the track while scrubbing so the time row + track group is the
+        // thing that gets centered (the 44 pt hit area only matters before
+        // the drag starts).
+        .frame(height: isScrubbing ? 12 : 44)
+                .accessibilityIdentifier("preview.videoProgress")
     }
 
     /// Expand fast so the bar tracks the finger; collapse a little softer.
