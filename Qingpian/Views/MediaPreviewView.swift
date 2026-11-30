@@ -581,7 +581,7 @@ struct MediaPreviewView: View {
                 // Match the inset progress bar below so both times sit on
                 // its exact leading/trailing edges while scrubbing.
                 .padding(.horizontal, 16)
-                .offset(y: 12)
+                .offset(y: 6)
                 .transition(
                     .asymmetric(
                         insertion: .offset(y: -6).combined(with: .opacity),
@@ -591,23 +591,27 @@ struct MediaPreviewView: View {
                 .animation(timeRowAnimation, value: isScrubbing)
             }
 
-            HStack(spacing: 12) {
-                if !isScrubbing {
-                    playButton
-                        .transition(.opacity)
-                }
+            // The buttons stay in the hierarchy and collapse to zero width,
+            // so the progress bar keeps its identity and stretches in place
+            // instead of reading as a second, different bar.
+            HStack(spacing: isScrubbing ? 0 : 12) {
+                playButton
+                    .frame(width: isScrubbing ? 0 : 36)
+                    .opacity(isScrubbing ? 0 : 1)
 
                 progressBar
                     .padding(.horizontal, isScrubbing ? 16 : 0)
 
-                if !isScrubbing {
-                    muteButton
-                        .transition(.opacity)
-                }
+                muteButton
+                    .frame(width: isScrubbing ? 0 : 36)
+                    .opacity(isScrubbing ? 0 : 1)
             }
         }
         .padding(.horizontal, 12)
-        .frame(height: isScrubbing ? 78 : 52)
+        .padding(.bottom, 4)
+        // Bottom-anchored: the capsule grows upward around a bar that stays
+        // put on screen, so the two states read as one control morphing.
+        .frame(height: isScrubbing ? 78 : 52, alignment: .bottom)
         .appGlass(in: Capsule())
         .animation(controlsMorphAnimation, value: isScrubbing)
         .accessibilityIdentifier("preview.videoControls")
