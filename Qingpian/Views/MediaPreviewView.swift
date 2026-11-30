@@ -582,7 +582,13 @@ struct MediaPreviewView: View {
                 // its exact leading/trailing edges while scrubbing.
                 .padding(.horizontal, 8)
                 .offset(y: 12)
-                .transition(.opacity)
+                .transition(
+                    .asymmetric(
+                        insertion: .offset(y: -6).combined(with: .opacity),
+                        removal: .opacity
+                    )
+                )
+                .animation(timeRowAnimation, value: isScrubbing)
             }
 
             HStack(spacing: 12) {
@@ -603,7 +609,7 @@ struct MediaPreviewView: View {
         .padding(.horizontal, 12)
         .frame(height: isScrubbing ? 78 : 52)
         .appGlass(in: Capsule())
-        .animation(.easeInOut(duration: 0.18), value: isScrubbing)
+        .animation(controlsMorphAnimation, value: isScrubbing)
         .accessibilityIdentifier("preview.videoControls")
     }
 
@@ -673,6 +679,19 @@ struct MediaPreviewView: View {
         }
         .frame(height: 44)
         .accessibilityIdentifier("preview.videoProgress")
+    }
+
+    /// Expand fast so the bar tracks the finger; collapse a little softer.
+    private var controlsMorphAnimation: Animation {
+        isScrubbing
+            ? .easeOut(duration: 0.14)
+            : .easeInOut(duration: 0.22)
+    }
+
+    /// A touch of elasticity, limited to the time row so the glass itself
+    /// never lags behind the finger.
+    private var timeRowAnimation: Animation {
+        .spring(response: 0.26, dampingFraction: 0.9)
     }
 
     /// While scrubbing the thumb must follow the finger, not the periodic time
