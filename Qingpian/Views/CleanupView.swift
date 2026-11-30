@@ -155,10 +155,11 @@ struct CleanupView: View {
             .presentationDragIndicator(.hidden)
             .presentationCornerRadius(AppRadius.xl)
         }
-        .confirmationDialog(
+        // 苹果的删除确认是 Alert：上下排按钮、系统约 300pt 宽，
+        // 不是 action sheet 形态的 confirmationDialog。
+        .alert(
             "永久删除 \(session.markedCount) 个文件？",
-            isPresented: $showsDeleteConfirmation,
-            titleVisibility: .visible
+            isPresented: $showsDeleteConfirmation
         ) {
             Button("取消", role: .cancel) {}
             Button("删除", role: .destructive) {

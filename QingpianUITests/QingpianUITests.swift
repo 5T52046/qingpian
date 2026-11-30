@@ -512,16 +512,11 @@ final class QingpianUITests: XCTestCase {
         let dialogDeleteButton = app.buttons["删除"]
         XCTAssertTrue(dialogDeleteButton.waitForExistence(timeout: 3))
         XCTAssertFalse(app.buttons["选择"].exists)
-        // The system presents the confirmation as a popover on this runtime:
-        // cancelling is the dismiss region rather than a titled button.
-        let dismissRegion = app.otherElements["PopoverDismissRegion"]
-        if dismissRegion.exists {
-            dismissRegion.tap()
-        } else {
-            app.coordinate(
-                withNormalizedOffset: CGVector(dx: 0.5, dy: 0.15)
-            ).tap()
-        }
+        // The delete confirmation is an alert now (stacked buttons), so it
+        // dismisses with the titled 取消 button rather than an outside tap.
+        let cancelButton = app.buttons["取消"]
+        XCTAssertTrue(cancelButton.waitForExistence(timeout: 3))
+        cancelButton.tap()
         XCTAssertTrue(dialogDeleteButton.waitForNonExistence(timeout: 3))
     }
 
