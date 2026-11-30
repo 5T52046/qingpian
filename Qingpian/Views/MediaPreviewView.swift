@@ -77,7 +77,7 @@ struct MediaPreviewView: View {
     /// Live pager position in index units (0..count-1), not the settled page.
     @State private var pagerProgress: CGFloat = 0
     @State private var isPlaying = false
-    @State private var isMuted = true
+    @ObservedObject private var mute = PlaybackMuteModel.shared
     @State private var currentTime: Double = 0
     @State private var duration: Double = 0
     @State private var timeObserver: Any?
@@ -286,14 +286,19 @@ struct MediaPreviewView: View {
                 for: statusBarHiddenClaimID
             )
         }
+        // Pressing volume up on a muted video unmutes the current player,
+        // and the unmuted state intentionally carries over to the next video
+        // in this preview session (system player behavior).
         .onReceive(
             NotificationCenter.default.publisher(
-                for: .mutedPlaybackShouldReassert
+                for: .systemOutputVolumeIncreased
             )
         ) { _ in
-            guard isMuted, let player else { return }
-            player.isMuted = true
-            player.volume = 0
+            guard mute.isMuted else { return }
+            mute.setMuted(false)
+        }
+        .onChange(of: mute.isMuted) {
+            applyMute()
         }
         .onChange(of: selectedItemID) {
             scheduleChromeAutoHide()
@@ -668,7 +673,7 @@ struct MediaPreviewView: View {
     private var muteButton: some View {
         Button(action: toggleMute) {
             Image(
-                systemName: isMuted
+                systemName: mute.isMuted
                     ? "speaker.slash.fill"
                     : "speaker.wave.2.fill"
             )
@@ -678,7 +683,7 @@ struct MediaPreviewView: View {
             .contentShape(Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(isMuted ? "打开声音" : "静音")
+        .accessibilityLabel(mute.isMuted ? "打开声音" : "静音")
     }
 
     private var progressBar: some View {
@@ -813,10 +818,10 @@ struct MediaPreviewView: View {
         }
 
         let newPlayer = AVPlayer(url: item.url)
-        newPlayer.isMuted = isMuted
+        newPlayer.isMuted = mute.isMuted
         // Belt and suspenders: even if a hardware volume change or the
         // system flips `isMuted`, a muted preview must stay silent.
-        newPlayer.volume = isMuted ? 0 : 1
+        newPlayer.volume = mute.isMuted ? 0 : 1
         newPlayer.actionAtItemEnd = .pause
         player = newPlayer
         preparedItemID = item.id
@@ -895,15 +900,19 @@ struct MediaPreviewView: View {
 
     private func toggleMute() {
         Haptics.light()
-        isMuted.toggle()
-        player?.isMuted = isMuted
-        player?.volume = isMuted ? 0 : 1
+        mute.toggle()
+        applyMute()
+    }
+
+    private func applyMute() {
+        player?.isMuted = mute.isMuted
+        player?.volume = mute.isMuted ? 0 : 1
         syncAudioSession()
     }
 
     private func syncAudioSession() {
         AudioSessionController.shared.setAudible(
-            !isMuted && isPlaying && player != nil,
+            !mute.isMuted && isPlaying && player != nil,
             owner: audioOwner
         )
     }

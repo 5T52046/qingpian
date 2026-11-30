@@ -179,10 +179,34 @@ extension View {
     }
 }
 
+/// Session-scoped mute preference shared by every player. Pressing volume
+/// up clears it app-wide; relaunching starts muted again.
+@MainActor
+final class PlaybackMuteModel: ObservableObject {
+    static let shared = PlaybackMuteModel()
+
+    @Published private(set) var isMuted = true
+
+    private init() {}
+
+    func setMuted(_ muted: Bool) {
+        guard muted != isMuted else { return }
+        isMuted = muted
+    }
+
+    func toggle() {
+        isMuted.toggle()
+    }
+}
+
 extension Notification.Name {
     /// Muted players listen for this and re-apply `isMuted` + `volume = 0`.
     static let mutedPlaybackShouldReassert =
         Notification.Name("qingpian.mutedPlaybackShouldReassert")
+    /// The hardware volume went up. The focused video uses this to unmute
+    /// itself, matching the system player's behavior.
+    static let systemOutputVolumeIncreased =
+        Notification.Name("qingpian.systemOutputVolumeIncreased")
 }
 
 @MainActor
@@ -203,9 +227,17 @@ final class AudioSessionController {
         // otherwise muted player. Re-assert silence on volume/route changes.
         volumeObservation = session.observe(
             \.outputVolume,
-            options: [.new]
-        ) { _, _ in
+            options: [.new, .old]
+        ) { _, change in
+            let old = change.oldValue ?? 0
+            let new = change.newValue ?? 0
             Task { @MainActor in
+                if new > old {
+                    NotificationCenter.default.post(
+                        name: .systemOutputVolumeIncreased,
+                        object: nil
+                    )
+                }
                 NotificationCenter.default.post(
                     name: .mutedPlaybackShouldReassert,
                     object: nil

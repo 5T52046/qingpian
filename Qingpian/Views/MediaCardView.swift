@@ -46,7 +46,7 @@ private struct CardVideoView: View {
 
     @State private var player: AVPlayer?
     @State private var isPlaying = true
-    @State private var isMuted = true
+    @ObservedObject private var mute = PlaybackMuteModel.shared
     @State private var playerIsReady = false
 
     var body: some View {
@@ -79,23 +79,16 @@ private struct CardVideoView: View {
             playerIsReady = false
             AudioSessionController.shared.setAudible(false, owner: audioOwner)
             let newPlayer = AVPlayer(url: item.url)
-            newPlayer.isMuted = true
-            newPlayer.volume = 0
+            newPlayer.isMuted = mute.isMuted
+            newPlayer.volume = mute.isMuted ? 0 : 1
             newPlayer.actionAtItemEnd = .pause
             player = newPlayer
             isPlaying = true
-            isMuted = true
             newPlayer.play()
             syncAudioSession()
         }
-        .onReceive(
-            NotificationCenter.default.publisher(
-                for: .mutedPlaybackShouldReassert
-            )
-        ) { _ in
-            guard isMuted, let player else { return }
-            player.isMuted = true
-            player.volume = 0
+        .onChange(of: mute.isMuted) {
+            applyMute()
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -132,7 +125,7 @@ private struct CardVideoView: View {
 
             Button(action: toggleMute) {
                 Image(
-                    systemName: isMuted
+                    systemName: mute.isMuted
                         ? "speaker.slash.fill"
                         : "speaker.wave.2.fill"
                 )
@@ -142,7 +135,7 @@ private struct CardVideoView: View {
                 .contentShape(Circle())
             }
             .buttonStyle(.plain)
-            .accessibilityLabel(isMuted ? "打开声音" : "静音")
+            .accessibilityLabel(mute.isMuted ? "打开声音" : "静音")
         }
         .padding(.horizontal, 4)
         // HIG: no Liquid Glass in the content layer; media controls use a
@@ -168,15 +161,18 @@ private struct CardVideoView: View {
 
     private func toggleMute() {
         Haptics.light()
-        isMuted.toggle()
-        player?.isMuted = isMuted
-        player?.volume = isMuted ? 0 : 1
+        mute.toggle()
+    }
+
+    private func applyMute() {
+        player?.isMuted = mute.isMuted
+        player?.volume = mute.isMuted ? 0 : 1
         syncAudioSession()
     }
 
     private func syncAudioSession() {
         AudioSessionController.shared.setAudible(
-            !isMuted && isPlaying && player != nil,
+            !mute.isMuted && isPlaying && player != nil,
             owner: audioOwner
         )
     }
