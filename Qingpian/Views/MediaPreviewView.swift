@@ -578,7 +578,9 @@ struct MediaPreviewView: View {
                 .font(.system(size: 11, weight: .semibold))
                 .monospacedDigit()
                 .foregroundStyle(chromeForegroundColor)
-                .padding(.horizontal, 4)
+                // Match the inset progress bar below so both times sit on
+                // its exact leading/trailing edges while scrubbing.
+                .padding(.horizontal, 8)
                 .offset(y: 12)
                 .transition(.opacity)
             }
@@ -590,6 +592,7 @@ struct MediaPreviewView: View {
                 }
 
                 progressBar
+                    .padding(.horizontal, isScrubbing ? 8 : 0)
 
                 if !isScrubbing {
                     muteButton
