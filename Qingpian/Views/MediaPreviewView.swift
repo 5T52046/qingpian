@@ -85,6 +85,10 @@ struct MediaPreviewView: View {
     @State private var isScrubbing = false
     @State private var scrubFraction: Double = 0
     @State private var wasPlayingBeforeScrub = false
+    /// True from release until the precise seek lands. The periodic observer
+    /// would otherwise report the player's pre-seek position and drag the
+    /// filled progress back for a frame.
+    @State private var isSeekSettling = false
 
     init(
         items: [MediaItem],
@@ -783,8 +787,9 @@ struct MediaPreviewView: View {
             forInterval: CMTime(seconds: 0.2, preferredTimescale: 600),
             queue: .main
         ) { time in
-            // The finger owns the thumb while scrubbing.
-            guard !isScrubbing else { return }
+            // The finger owns the thumb while scrubbing, and the precise
+            // post-scrub seek owns it until it lands.
+            guard !isScrubbing, !isSeekSettling else { return }
             currentTime = max(0, time.seconds)
             if let seconds = newPlayer.currentItem?.duration.seconds,
                seconds.isFinite, seconds > 0 {
@@ -815,6 +820,7 @@ struct MediaPreviewView: View {
         preparedItemID = nil
         playback.player = nil
         isPlaying = false
+        isSeekSettling = false
         if updatesAudioSession {
             syncAudioSession()
         }
@@ -859,6 +865,7 @@ struct MediaPreviewView: View {
         guard player != nil else { return }
         chromeAutoHideTask?.cancel()
         isScrubbing = true
+        isSeekSettling = false
         scrubFraction = duration > 0 ? currentTime / duration : 0
         wasPlayingBeforeScrub = isPlaying
         if isPlaying {
@@ -891,14 +898,22 @@ struct MediaPreviewView: View {
         guard isScrubbing else { return }
         isScrubbing = false
         if let player, duration > 0 {
+            let target = CMTime(
+                seconds: scrubFraction * duration,
+                preferredTimescale: 600
+            )
+            isSeekSettling = true
             player.seek(
-                to: CMTime(
-                    seconds: scrubFraction * duration,
-                    preferredTimescale: 600
-                ),
+                to: target,
                 toleranceBefore: .zero,
                 toleranceAfter: .zero
-            )
+            ) { _ in
+                Task { @MainActor in
+                    guard self.player === player else { return }
+                    currentTime = max(0, target.seconds)
+                    isSeekSettling = false
+                }
+            }
         }
         if wasPlayingBeforeScrub {
             player?.play()
