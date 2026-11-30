@@ -575,7 +575,7 @@ struct MediaPreviewView: View {
                 .monospacedDigit()
                 .foregroundStyle(chromeForegroundColor)
                 .padding(.horizontal, 4)
-                .offset(y: 8)
+                .offset(y: 12)
                 .transition(.opacity)
             }
 
