@@ -571,9 +571,11 @@ struct MediaPreviewView: View {
                     Spacer(minLength: 0)
                     Text(scrubRemainingText)
                 }
-                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .font(.system(size: 11, weight: .semibold))
+                .monospacedDigit()
                 .foregroundStyle(chromeForegroundColor)
                 .padding(.horizontal, 4)
+                .offset(y: 8)
                 .transition(.opacity)
             }
 
