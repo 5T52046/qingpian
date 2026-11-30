@@ -568,7 +568,7 @@ struct MediaPreviewView: View {
     }
 
     private var videoControls: some View {
-        VStack(spacing: isScrubbing ? 4 : 0) {
+        VStack(spacing: isScrubbing ? 8 : 0) {
             if isScrubbing {
                 HStack(spacing: 8) {
                     Text(scrubElapsedText)
@@ -581,7 +581,6 @@ struct MediaPreviewView: View {
                 // Match the inset progress bar below so both times sit on
                 // its exact leading/trailing edges while scrubbing.
                 .padding(.horizontal, 16)
-                .offset(y: 6)
                 .transition(
                     .asymmetric(
                         insertion: .offset(y: -6).combined(with: .opacity),
@@ -608,10 +607,8 @@ struct MediaPreviewView: View {
             }
         }
         .padding(.horizontal, 12)
-        .padding(.bottom, 4)
-        // Bottom-anchored: the capsule grows upward around a bar that stays
-        // put on screen, so the two states read as one control morphing.
-        .frame(height: isScrubbing ? 78 : 52, alignment: .bottom)
+        // Time row and bar read as one block, centered in the capsule.
+        .frame(height: isScrubbing ? 78 : 52)
         .appGlass(in: Capsule())
         .animation(controlsMorphAnimation, value: isScrubbing)
         .accessibilityIdentifier("preview.videoControls")
@@ -654,7 +651,10 @@ struct MediaPreviewView: View {
             // Keep a 44 pt touch target around the thin track, the way the
             // system player does, so the bar is easy to grab without making
             // the visual track heavier.
-            let hitHeight: CGFloat = 44
+            // While scrubbing the finger is already down and owns the
+            // gesture, so the frame can hug the track; the 44 pt target only
+            // matters for starting the drag from the resting state.
+            let hitHeight: CGFloat = isScrubbing ? trackHeight : 44
 
             ZStack(alignment: .leading) {
                 Capsule()
