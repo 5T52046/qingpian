@@ -323,7 +323,7 @@ struct SwipeDeck: View {
                 guard let command else { return }
                 switch command.action {
                 case .mark:
-                    markForDeletion()
+                    markWithLift()
                 case .next:
                     browse(.next)
                 }
@@ -531,7 +531,7 @@ struct SwipeDeck: View {
         )
         .allowsHitTesting(isCurrent && !isAnimating && !isPreviewing)
         .accessibilityAction(named: "标记删除") {
-            markForDeletion()
+            markWithLift()
         }
         .accessibilityHidden(!isCurrent)
         .accessibilityIdentifier(isCurrent ? "cleanup.deck" : "")
@@ -889,6 +889,25 @@ struct SwipeDeck: View {
             }
         }
         Haptics.light()
+    }
+
+    /// The bottom-bar delete button plays the same lift the finger would
+    /// produce, then hands off to the shared mark flight. Starting the
+    /// flight from rest made the outline and the photo read as two separate
+    /// pieces; going through the lift keeps every layer on the same path.
+    private func markWithLift() {
+        guard !isAnimating else { return }
+        Haptics.medium()
+        isDragging = true
+        showsUndercards = true
+        withAnimation(reduceMotion ? nil : .easeOut(duration: 0.12)) {
+            dragOffset = CGSize(width: 0, height: -swipeThreshold * 0.55)
+            liftProgress = dragShrinkShare
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) {
+            guard !isAnimating else { return }
+            morphIntoPill { onMarkForDeletion(.zero) }
+        }
     }
 
     private func markForDeletion() {
