@@ -179,6 +179,12 @@ extension View {
     }
 }
 
+extension Notification.Name {
+    /// Muted players listen for this and re-apply `isMuted` + `volume = 0`.
+    static let mutedPlaybackShouldReassert =
+        Notification.Name("qingpian.mutedPlaybackShouldReassert")
+}
+
 @MainActor
 final class AudioSessionController {
     static let shared = AudioSessionController()
@@ -188,8 +194,45 @@ final class AudioSessionController {
     private var isExclusive = false
     private var pendingExclusive: Bool?
     private var isSyncing = false
+    private var volumeObservation: NSKeyValueObservation?
+    private var routeObserver: NSObjectProtocol?
+    private var interruptionObserver: NSObjectProtocol?
 
-    private init() {}
+    private init() {
+        // A hardware volume press can make the system resume audio for an
+        // otherwise muted player. Re-assert silence on volume/route changes.
+        volumeObservation = session.observe(
+            \.outputVolume,
+            options: [.new]
+        ) { _, _ in
+            Task { @MainActor in
+                NotificationCenter.default.post(
+                    name: .mutedPlaybackShouldReassert,
+                    object: nil
+                )
+            }
+        }
+        routeObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.routeChangeNotification,
+            object: session,
+            queue: .main
+        ) { _ in
+            NotificationCenter.default.post(
+                name: .mutedPlaybackShouldReassert,
+                object: nil
+            )
+        }
+        interruptionObserver = NotificationCenter.default.addObserver(
+            forName: AVAudioSession.interruptionNotification,
+            object: session,
+            queue: .main
+        ) { _ in
+            NotificationCenter.default.post(
+                name: .mutedPlaybackShouldReassert,
+                object: nil
+            )
+        }
+    }
 
     /// Muted autoplay and thumbnail browsing must not interrupt other apps.
     func configureForMutedPlayback() {

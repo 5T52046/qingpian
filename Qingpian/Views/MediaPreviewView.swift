@@ -286,6 +286,15 @@ struct MediaPreviewView: View {
                 for: statusBarHiddenClaimID
             )
         }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .mutedPlaybackShouldReassert
+            )
+        ) { _ in
+            guard isMuted, let player else { return }
+            player.isMuted = true
+            player.volume = 0
+        }
         .onChange(of: selectedItemID) {
             scheduleChromeAutoHide()
             playback.activeID = selectedItemID

@@ -2396,6 +2396,7 @@ private struct GalleryAutoplayVideo: UIViewRepresentable {
         let item = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: item)
         player.isMuted = true
+        player.volume = 0
         view.playerLayer.player = player
 
         let coordinator = context.coordinator
@@ -2406,6 +2407,14 @@ private struct GalleryAutoplayVideo: UIViewRepresentable {
             queue: .main
         ) { [weak coordinator] _ in
             coordinator?.onPlaybackEnded()
+        }
+        coordinator.muteObserver = NotificationCenter.default.addObserver(
+            forName: .mutedPlaybackShouldReassert,
+            object: nil,
+            queue: .main
+        ) { [weak coordinator] _ in
+            coordinator?.player?.isMuted = true
+            coordinator?.player?.volume = 0
         }
         player.play()
         return view
@@ -2423,6 +2432,9 @@ private struct GalleryAutoplayVideo: UIViewRepresentable {
         if let endObserver = coordinator.endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
+        if let muteObserver = coordinator.muteObserver {
+            NotificationCenter.default.removeObserver(muteObserver)
+        }
         uiView.playerLayer.player = nil
     }
 
@@ -2431,6 +2443,7 @@ private struct GalleryAutoplayVideo: UIViewRepresentable {
         var onPlaybackEnded: () -> Void
         var player: AVPlayer?
         var endObserver: NSObjectProtocol?
+        var muteObserver: NSObjectProtocol?
 
         init(onPlaybackEnded: @escaping () -> Void) {
             self.onPlaybackEnded = onPlaybackEnded

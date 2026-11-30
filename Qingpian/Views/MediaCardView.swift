@@ -80,12 +80,22 @@ private struct CardVideoView: View {
             AudioSessionController.shared.setAudible(false, owner: audioOwner)
             let newPlayer = AVPlayer(url: item.url)
             newPlayer.isMuted = true
+            newPlayer.volume = 0
             newPlayer.actionAtItemEnd = .pause
             player = newPlayer
             isPlaying = true
             isMuted = true
             newPlayer.play()
             syncAudioSession()
+        }
+        .onReceive(
+            NotificationCenter.default.publisher(
+                for: .mutedPlaybackShouldReassert
+            )
+        ) { _ in
+            guard isMuted, let player else { return }
+            player.isMuted = true
+            player.volume = 0
         }
         .onReceive(
             NotificationCenter.default.publisher(
@@ -160,6 +170,7 @@ private struct CardVideoView: View {
         Haptics.light()
         isMuted.toggle()
         player?.isMuted = isMuted
+        player?.volume = isMuted ? 0 : 1
         syncAudioSession()
     }
 
