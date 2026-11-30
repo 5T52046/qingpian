@@ -585,13 +585,9 @@ struct MediaPreviewView: View {
                 // this the row also stretches vertically and steals the
                 // capsule's spare height, pushing the track to the bottom.
                 .fixedSize(horizontal: false, vertical: true)
-                                .transition(
-                    .asymmetric(
-                        insertion: .offset(y: -6).combined(with: .opacity),
-                        removal: .opacity
-                    )
-                )
-                .animation(timeRowAnimation, value: isScrubbing)
+                // Same curve as the capsule: a separate spring here made the
+                // row fade/slide on its own timeline and read as a trail.
+                .transition(.opacity)
             }
 
             // The buttons stay in the hierarchy and collapse to zero width,
@@ -629,7 +625,10 @@ struct MediaPreviewView: View {
         .padding(.horizontal, 12)
         // Time row and bar read as one block, centered in the capsule.
         .frame(height: isScrubbing ? 78 : 52)
-        .appGlass(in: Capsule())
+        // Not interactive: the capsule itself is not a button, and the
+        // built-in press highlight/scale reads as a glow trail while the
+        // capsule is resizing around the dragging finger.
+        .appGlass(in: Capsule(), interactive: false)
         .animation(controlsMorphAnimation, value: isScrubbing)
         .accessibilityIdentifier("preview.videoControls")
     }
@@ -713,12 +712,6 @@ struct MediaPreviewView: View {
         isScrubbing
             ? .easeOut(duration: 0.14)
             : .easeInOut(duration: 0.22)
-    }
-
-    /// A touch of elasticity, limited to the time row so the glass itself
-    /// never lags behind the finger.
-    private var timeRowAnimation: Animation {
-        .spring(response: 0.26, dampingFraction: 0.9)
     }
 
     /// While scrubbing the thumb must follow the finger, not the periodic time
