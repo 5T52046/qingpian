@@ -85,8 +85,6 @@ struct MediaPreviewView: View {
     @State private var isScrubbing = false
     @State private var scrubFraction: Double = 0
     @State private var wasPlayingBeforeScrub = false
-    @State private var showsScrubTime = false
-    @State private var scrubTimeHideTask: Task<Void, Never>?
 
     init(
         items: [MediaItem],
@@ -299,7 +297,6 @@ struct MediaPreviewView: View {
                 for: statusBarHiddenClaimID
             )
             chromeAutoHideTask?.cancel()
-            scrubTimeHideTask?.cancel()
             coordinator.onSettled = nil
             playback.pullOffset = .zero
             coordinator.setPagingEnabled(true)
@@ -567,65 +564,74 @@ struct MediaPreviewView: View {
     }
 
     private var videoControls: some View {
-        HStack(spacing: 12) {
-            Button(action: togglePlayback) {
-                Image(systemName: isPlaying ? "pause.fill" : "play.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(chromeForegroundColor)
-                    .frame(width: 36, height: 36)
-                    .contentShape(Circle())
+        VStack(spacing: isScrubbing ? 4 : 0) {
+            if isScrubbing {
+                HStack(spacing: 8) {
+                    Text(scrubElapsedText)
+                    Spacer(minLength: 0)
+                    Text(scrubRemainingText)
+                }
+                .font(.system(size: 11, weight: .semibold, design: .monospaced))
+                .foregroundStyle(chromeForegroundColor)
+                .padding(.horizontal, 4)
+                .transition(.opacity)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isPlaying ? "暂停视频" : "播放视频")
 
-            progressBar
+            HStack(spacing: 12) {
+                if !isScrubbing {
+                    playButton
+                        .transition(.opacity)
+                }
 
-            Button(action: toggleMute) {
-                Image(
-                    systemName: isMuted
-                        ? "speaker.slash.fill"
-                        : "speaker.wave.2.fill"
-                )
+                progressBar
+
+                if !isScrubbing {
+                    muteButton
+                        .transition(.opacity)
+                }
+            }
+        }
+        .padding(.horizontal, 12)
+        .frame(height: isScrubbing ? 78 : 52)
+        .appGlass(in: Capsule())
+        .animation(.easeInOut(duration: 0.18), value: isScrubbing)
+        .accessibilityIdentifier("preview.videoControls")
+    }
+
+    private var playButton: some View {
+        Button(action: togglePlayback) {
+            Image(systemName: isPlaying ? "pause.fill" : "play.fill")
                 .font(.system(size: 15, weight: .semibold))
                 .foregroundStyle(chromeForegroundColor)
                 .frame(width: 36, height: 36)
                 .contentShape(Circle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(isMuted ? "打开声音" : "静音")
         }
-        .padding(.horizontal, 12)
-        .frame(height: 52)
-        .appGlass(in: Capsule())
-        // The bubble lives above the glass view on purpose: Liquid Glass
-        // clips its own content to the capsule, so a bubble drawn inside
-        // the row would be cut off on release.
-        .overlay(alignment: .topLeading) {
-            if showsScrubTime {
-                GeometryReader { proxy in
-                    let barWidth = max(proxy.size.width - 120, 1)
-                    let thumbX = 60 + barWidth * CGFloat(progressFraction)
-                    scrubTimeBubble
-                        .offset(
-                            x: min(
-                                max(0, thumbX - scrubBubbleWidth / 2),
-                                proxy.size.width - scrubBubbleWidth
-                            ),
-                            y: -scrubBubbleAboveControls
-                        )
-                }
-                .allowsHitTesting(false)
-            }
+        .buttonStyle(.plain)
+        .accessibilityLabel(isPlaying ? "暂停视频" : "播放视频")
+    }
+
+    private var muteButton: some View {
+        Button(action: toggleMute) {
+            Image(
+                systemName: isMuted
+                    ? "speaker.slash.fill"
+                    : "speaker.wave.2.fill"
+            )
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundStyle(chromeForegroundColor)
+            .frame(width: 36, height: 36)
+            .contentShape(Circle())
         }
-        .accessibilityIdentifier("preview.videoControls")
+        .buttonStyle(.plain)
+        .accessibilityLabel(isMuted ? "打开声音" : "静音")
     }
 
     private var progressBar: some View {
         GeometryReader { proxy in
             let width = max(proxy.size.width, 1)
             let fraction = progressFraction
-            let trackHeight: CGFloat = isScrubbing ? 5 : 4
-            let thumbSize: CGFloat = isScrubbing ? 14 : 9
+            let trackHeight: CGFloat = isScrubbing ? 12 : 8
+            let thumbSize: CGFloat = isScrubbing ? 16 : 12
             let thumbX = width * CGFloat(fraction)
             // Keep a 44 pt touch target around the thin track, the way the
             // system player does, so the bar is easy to grab without making
@@ -684,37 +690,33 @@ struct MediaPreviewView: View {
         return min(max(raw, 0), 1)
     }
 
-    private let scrubBubbleWidth: CGFloat = 104
-    /// How far above the controls row the bubble sits, clear of the capsule.
-    private let scrubBubbleAboveControls: CGFloat = 26
-
-    private var scrubTimeBubble: some View {
-        Text("\(timeText(currentTime)) / \(timeText(duration))")
-            .font(.system(size: 11, weight: .semibold, design: .monospaced))
-            .foregroundStyle(.white)
-            .lineLimit(1)
-            .frame(width: scrubBubbleWidth)
-            .padding(.vertical, 4)
-            .background(
-                Capsule().fill(.black.opacity(0.72))
-            )
-            .transition(.opacity)
-            .allowsHitTesting(false)
-    }
-
-    private func timeText(_ seconds: Double) -> String {
-        guard seconds.isFinite, seconds > 0 else { return "00:00" }
-        let total = Int(seconds.rounded())
-        let hours = total / 3600
+    private var scrubElapsedText: String {
+        let hundredths = Int((max(currentTime, 0) * 100).rounded())
+        let hours = hundredths / 360_000
+        let minutes = (hundredths / 6_000) % 60
+        let seconds = (hundredths / 100) % 60
+        let fraction = hundredths % 100
         if hours > 0 {
             return String(
-                format: "%d:%02d:%02d",
-                hours,
-                (total % 3600) / 60,
-                total % 60
+                format: "%d:%02d:%02d.%02d",
+                hours, minutes, seconds, fraction
             )
         }
-        return String(format: "%02d:%02d", total / 60, total % 60)
+        return String(
+            format: "%02d:%02d.%02d",
+            minutes, seconds, fraction
+        )
+    }
+
+    private var scrubRemainingText: String {
+        let total = Int(max(duration - currentTime, 0).rounded(.down))
+        let hours = total / 3600
+        let minutes = (total % 3600) / 60
+        let seconds = total % 60
+        if hours > 0 {
+            return String(format: "%d:%02d:%02d", hours, minutes, seconds)
+        }
+        return String(format: "%02d:%02d", minutes, seconds)
     }
 
     private var thumbnailStrip: some View {
@@ -855,8 +857,6 @@ struct MediaPreviewView: View {
         guard player != nil else { return }
         chromeAutoHideTask?.cancel()
         isScrubbing = true
-        showsScrubTime = true
-        scrubTimeHideTask?.cancel()
         scrubFraction = duration > 0 ? currentTime / duration : 0
         wasPlayingBeforeScrub = isPlaying
         if isPlaying {
@@ -905,16 +905,6 @@ struct MediaPreviewView: View {
         wasPlayingBeforeScrub = false
         syncAudioSession()
         scheduleChromeAutoHide()
-        // Keep the time on screen briefly after release, so a quick tap
-        // still shows where it landed instead of flashing for one frame.
-        scrubTimeHideTask?.cancel()
-        scrubTimeHideTask = Task { @MainActor in
-            try? await Task.sleep(for: .milliseconds(700))
-            guard !Task.isCancelled else { return }
-            withAnimation(.easeOut(duration: 0.18)) {
-                showsScrubTime = false
-            }
-        }
     }
 
     private func previewHeader(for item: MediaItem) -> some View {
