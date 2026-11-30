@@ -637,8 +637,7 @@ struct MediaPreviewView: View {
             let width = max(proxy.size.width, 1)
             let fraction = progressFraction
             let trackHeight: CGFloat = isScrubbing ? 12 : 8
-            let thumbSize: CGFloat = isScrubbing ? 16 : 12
-            let thumbX = width * CGFloat(fraction)
+            let progressX = width * CGFloat(fraction)
             // Keep a 44 pt touch target around the thin track, the way the
             // system player does, so the bar is easy to grab without making
             // the visual track heavier.
@@ -652,22 +651,8 @@ struct MediaPreviewView: View {
                 Capsule()
                     .fill(chromeForegroundColor)
                     .frame(
-                        width: max(trackHeight, thumbX),
+                        width: max(trackHeight, progressX),
                         height: trackHeight
-                    )
-
-                Circle()
-                    .fill(chromeForegroundColor)
-                    .frame(width: thumbSize, height: thumbSize)
-                    .offset(
-                        x: min(
-                            max(0, thumbX - thumbSize / 2),
-                            width - thumbSize
-                        )
-                    )
-                    .shadow(
-                        color: .black.opacity(isScrubbing ? 0.28 : 0),
-                        radius: isScrubbing ? 4 : 0
                     )
             }
             .frame(width: width, height: hitHeight)
