@@ -894,6 +894,12 @@ struct SwipeDeck: View {
     private func markForDeletion() {
         guard !isAnimating else { return }
         Haptics.medium()
+        // A button-driven mark has no drag, so `isDragging` would still be
+        // false and the card would keep its live AVPlayerLayer. UIView layers
+        // do not follow SwiftUI's frame/scale animation, so the video surface
+        // drifted away from the white outline. Switching to the still image
+        // for the flight keeps every layer on the same transform.
+        isDragging = true
         morphIntoPill { onMarkForDeletion(.zero) }
     }
 
