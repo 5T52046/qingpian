@@ -127,6 +127,9 @@ struct SwipeDeck: View {
     @State private var flightTarget: CGRect?
     /// Where the card was when the finger let go; the flight starts here.
     @State private var flightStartOffset: CGSize = .zero
+    /// Fraction of the lift after which the card starts travelling to the
+    /// pill. Swipe keeps the design value; the button path moves right away.
+    @State private var flightTravelStart: CGFloat = 0.72
     /// 0…1 progress of the undo flight: 0 = inside the pill slot, 1 = rest.
     /// `nil` slot means no undo flight is running.
     @State private var undoPhase: CGFloat = 1
@@ -849,7 +852,7 @@ struct SwipeDeck: View {
         // Keep the card at its own centre while it shrinks. Travel begins
         // only after the shrink is nearly complete, during the final trip to
         // the pill.
-        let travelStart: CGFloat = 0.72
+        let travelStart = flightTravelStart
         let t = min(max((liftPhase - travelStart) / (1 - travelStart), 0), 1)
         return CGPoint(
             x: start.x + (target.midX - start.x) * t,
@@ -980,6 +983,7 @@ struct SwipeDeck: View {
             onMarkProgress(1)
             flightStartOffset = dragOffset
 
+            flightTravelStart = 0
             var slot: CGRect?
             var last: CGRect = .zero
             for _ in 0..<12 {
@@ -1122,6 +1126,7 @@ struct SwipeDeck: View {
             dragOffset = .zero
             flightTarget = nil
             flightStartOffset = .zero
+            flightTravelStart = 0.72
             liftProgress = 0
             showsUndercards = true
             previousCardProgress = 0
