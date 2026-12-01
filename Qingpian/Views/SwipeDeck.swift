@@ -969,10 +969,22 @@ struct SwipeDeck: View {
 
         Task { @MainActor in
             onMarkProgress(1)
-            try? await Task.sleep(nanoseconds: UInt64(reduceMotion ? 0 : 32_000_000))
-
-            let probeSlot = pendingThumbFrameProvider()
-            guard let slot = probeSlot, slot.width > 0 else {
+            // Wait for the pill to actually report its slot. A fixed 32 ms
+            // was enough while dragging (the pill is already on screen), but
+            // on the first button-driven mark the pill is inserted at that
+            // moment and the stale slot made the card land offset from the
+            // thumbnail — the outline no longer covered the photo.
+            var probed: CGRect?
+            for _ in 0..<12 {
+                if reduceMotion {
+                    probed = pendingThumbFrameProvider()
+                } else {
+                    try? await Task.sleep(nanoseconds: 16_000_000)
+                    probed = pendingThumbFrameProvider()
+                }
+                if let probed, probed.width > 0 { break }
+            }
+            guard let slot = probed, slot.width > 0 else {
                 landFlight(change)
                 return
             }
