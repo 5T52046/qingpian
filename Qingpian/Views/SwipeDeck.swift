@@ -323,7 +323,7 @@ struct SwipeDeck: View {
                 guard let command else { return }
                 switch command.action {
                 case .mark:
-                    markForDeletion()
+                    markForDeletion(frameDriven: true)
                 case .next:
                     browse(.next)
                 }
@@ -531,7 +531,7 @@ struct SwipeDeck: View {
         )
         .allowsHitTesting(isCurrent && !isAnimating && !isPreviewing)
         .accessibilityAction(named: "标记删除") {
-            markForDeletion()
+            markForDeletion(frameDriven: true)
         }
         .accessibilityHidden(!isCurrent)
         .accessibilityIdentifier(isCurrent ? "cleanup.deck" : "")
@@ -891,16 +891,21 @@ struct SwipeDeck: View {
         Haptics.light()
     }
 
-    private func markForDeletion() {
+    private func markForDeletion(frameDriven: Bool = false) {
         guard !isAnimating else { return }
         Haptics.medium()
         // A button-driven mark has no drag, so `isDragging` would still be
-        // false and the card would keep its live AVPlayerLayer. UIView layers
-        // do not follow SwiftUI's frame/scale animation, so the video surface
-        // drifted away from the white outline. Switching to the still image
-        // for the flight keeps every layer on the same transform.
+        // false and the card would keep its live AVPlayerLayer.
         isDragging = true
-        morphIntoPill { onMarkForDeletion(.zero) }
+        if frameDriven {
+            // An implicit animation only interpolates the outer frame on
+            // iOS 26; the photo inside kept its pre-animation layout while
+            // the outline shrank. Driving the lift per display frame makes
+            // every layer re-layout together, exactly like a real swipe.
+            morphIntoPillFrameDriven { onMarkForDeletion(.zero) }
+        } else {
+            morphIntoPill { onMarkForDeletion(.zero) }
+        }
     }
 
     /// Undo plays the mark animation backwards: the restored card starts
@@ -960,6 +965,65 @@ struct SwipeDeck: View {
                 }
                 onUndoFlightChange(false)
             }
+        }
+    }
+
+    /// Button-driven mark: same geometry and endpoints as `morphIntoPill`,
+    /// but the lift is advanced one display frame at a time so the photo and
+    /// the outline re-layout on every frame instead of only at the end.
+    private func morphIntoPillFrameDriven(_ change: @escaping () -> Void) {
+        guard !isAnimating else { return }
+        isAnimating = true
+        showsUndercards = true
+
+        Task { @MainActor in
+            onMarkProgress(1)
+            flightStartOffset = dragOffset
+
+            var slot: CGRect?
+            var last: CGRect = .zero
+            for _ in 0..<12 {
+                try? await Task.sleep(nanoseconds: 16_000_000)
+                guard
+                    let probe = pendingThumbFrameProvider(),
+                    probe.width > 0
+                else { continue }
+                if probe == last {
+                    slot = probe
+                    break
+                }
+                last = probe
+            }
+            slot = slot ?? pendingThumbFrameProvider()
+
+            let duration = reduceMotion ? 0.0 : markFlightDuration
+            let frames = max(1, Int(duration * 60))
+            if let slot, slot.width > 0 {
+                flightTarget = slot
+            }
+            for frame in 1...frames {
+                let t = CGFloat(frame) / CGFloat(frames)
+                // Ease-out cubic: close to the flight spring's feel without
+                // an implicit animation.
+                let eased = 1 - pow(1 - t, 3)
+                liftProgress = eased
+                try? await Task.sleep(nanoseconds: 16_666_667)
+            }
+            liftProgress = 1
+
+            if let slot, slot.width > 0 {
+                var snap = Transaction()
+                snap.disablesAnimations = true
+                withTransaction(snap) {
+                    flightTarget = slot
+                    liftProgress = 1
+                }
+                try? await Task.sleep(nanoseconds: UInt64((0.08 + 0.016) * 1_000_000_000))
+            }
+
+            onMarkLandingCover()
+            landFlight(change)
+            onMarkFlightLanded()
         }
     }
 
