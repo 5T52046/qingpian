@@ -970,41 +970,41 @@ struct SwipeDeck: View {
     private func morphIntoPill(_ change: @escaping () -> Void) {
         guard !isAnimating else { return }
         isAnimating = true
+
         showsUndercards = true
 
         Task { @MainActor in
             onMarkProgress(1)
-            flightStartOffset = dragOffset
-
-            // Let the pill expand and settle while the card shrinks in place,
-            // then attach its slot. Travel only starts after 72 % of the
-            // lift, so the target is final by the time it matters. This is
-            // the same timeline a swipe runs: pill opens first, card flies
-            // once the slot exists.
-            Task { @MainActor in
-                var last: CGRect = .zero
-                for _ in 0..<12 {
+            // Wait for the pill to actually report its slot. A fixed 32 ms
+            // was enough while dragging (the pill is already on screen), but
+            // on the first button-driven mark the pill is inserted at that
+            // moment and the stale slot made the card land offset from the
+            // thumbnail — the outline no longer covered the photo.
+            var probed: CGRect?
+            for _ in 0..<12 {
+                if reduceMotion {
+                    probed = pendingThumbFrameProvider()
+                } else {
                     try? await Task.sleep(nanoseconds: 16_000_000)
-                    guard
-                        let probe = pendingThumbFrameProvider(),
-                        probe.width > 0
-                    else { continue }
-                    if probe == last {
-                        flightTarget = probe
-                        return
-                    }
-                    last = probe
+                    probed = pendingThumbFrameProvider()
                 }
-                if let probe = pendingThumbFrameProvider(), probe.width > 0 {
-                    flightTarget = probe
-                }
+                if let probed, probed.width > 0 { break }
+            }
+            guard let slot = probed, slot.width > 0 else {
+                landFlight(change)
+                return
             }
 
+            // Start the flight from exactly where the finger let go, then
+            // spring to the pill. The spring has zero initial velocity, so
+            // the first rendered frame is continuous with the drag frame.
+            flightStartOffset = dragOffset
             await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
                 withAnimation(
                     markFlightAnimation,
                     completionCriteria: .logicallyComplete
                 ) {
+                    flightTarget = slot
                     liftProgress = 1
                 } completion: {
                     continuation.resume()
@@ -1013,18 +1013,18 @@ struct SwipeDeck: View {
 
             // The spring's logical completion can leave the card a few
             // points larger than the 24 pt slot. Ease those last points in
-            // instead of snapping.
+            // instead of snapping: a disabled-animation jump made the final
+            // frame shrink 8–10 pt after a run of 1–3 pt frames, which read as
+            // a sudden acceleration. Keep the exact final geometry, but give
+            // the last few points their own short ease-out.
             let finalEase = reduceMotion ? 0.0 : 0.08
-            if let slot = flightTarget ?? pendingThumbFrameProvider(),
-               slot.width > 0 {
-                withAnimation(reduceMotion ? nil : .easeOut(duration: finalEase)) {
-                    flightTarget = slot
-                    liftProgress = 1
-                }
-                try? await Task.sleep(
-                    nanoseconds: UInt64((finalEase + 0.016) * 1_000_000_000)
-                )
+            withAnimation(reduceMotion ? nil : .easeOut(duration: finalEase)) {
+                flightTarget = slot
+                liftProgress = 1
             }
+            try? await Task.sleep(
+                nanoseconds: UInt64((finalEase + 0.016) * 1_000_000_000)
+            )
 
             onMarkLandingCover()
             try? await Task.sleep(nanoseconds: 16_000_000)
