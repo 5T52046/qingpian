@@ -1,4 +1,5 @@
 import AVFoundation
+import CryptoKit
 import ImageIO
 import QuickLookThumbnailing
 import SwiftUI
@@ -9,9 +10,32 @@ actor ThumbnailProvider {
 
     private let cache = NSCache<NSString, UIImage>()
     private var loadingTasks: [String: Task<UIImage?, Never>] = [:]
+    /// Disk copies of generated thumbnails. The in-memory cache dies with the
+    /// process, which is why every cold launch used to re-decode every
+    /// original; these small JPEG/PNG files make the next launch instant.
+    private let diskDirectory: URL?
+    private let diskCacheLimit: Int64 = 256 * 1024 * 1024
+    private var writesSincePrune = 0
 
     private init() {
         cache.countLimit = 80
+        let base = FileManager.default.urls(
+            for: .cachesDirectory,
+            in: .userDomainMask
+        ).first
+        if let base {
+            let dir = base.appendingPathComponent(
+                "Qingpian/Thumbnails",
+                isDirectory: true
+            )
+            try? FileManager.default.createDirectory(
+                at: dir,
+                withIntermediateDirectories: true
+            )
+            diskDirectory = dir
+        } else {
+            diskDirectory = nil
+        }
     }
 
     /// Synchronous cache read, so a re-created tile can render its photo on
@@ -32,8 +56,13 @@ actor ThumbnailProvider {
             return await loadingTask.value
         }
 
-        let loadingTask = Task.detached(priority: .userInitiated) {
-            await Self.loadImage(for: item)
+        let diskURL = diskFileURL(for: key)
+
+        let loadingTask: Task<UIImage?, Never> = Task.detached(priority: .userInitiated) {
+            if let diskURL, let diskImage = UIImage(contentsOfFile: diskURL.path) {
+                return diskImage
+            }
+            return await Self.loadImage(for: item)
         }
         loadingTasks[key] = loadingTask
 
@@ -41,10 +70,70 @@ actor ThumbnailProvider {
         loadingTasks.removeValue(forKey: key)
 
         if let image {
-            let cost = Int(image.size.width * image.size.height * image.scale * image.scale * 4)
+            let pixelWidth = image.size.width * image.scale
+            let pixelHeight = image.size.height * image.scale
+            let cost = Int(pixelWidth * pixelHeight * 4)
             cache.setObject(image, forKey: cacheKey, cost: cost)
+            if let diskURL, !FileManager.default.fileExists(atPath: diskURL.path) {
+                Self.writeToDisk(image, at: diskURL)
+                writesSincePrune += 1
+                if writesSincePrune >= 40 {
+                    writesSincePrune = 0
+                    pruneDiskCacheIfNeeded()
+                }
+            }
         }
         return image
+    }
+
+    private func diskFileURL(for key: String) -> URL? {
+        guard let diskDirectory else { return nil }
+        let digest = SHA256.hash(data: Data(key.utf8))
+        let name = digest.map { String(format: "%02x", $0) }.joined()
+        return diskDirectory.appendingPathComponent(name + ".thumb")
+    }
+
+    private nonisolated static func writeToDisk(_ image: UIImage, at url: URL) {
+        let hasAlpha = image.cgImage.map { cg in
+            switch cg.alphaInfo {
+            case .none, .noneSkipFirst, .noneSkipLast:
+                return false
+            default:
+                return true
+            }
+        } ?? false
+        let data = hasAlpha
+            ? image.pngData()
+            : image.jpegData(compressionQuality: 0.8)
+        guard let data else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    private func pruneDiskCacheIfNeeded() {
+        guard let diskDirectory else { return }
+        let keys: [URLResourceKey] = [.fileSizeKey, .contentModificationDateKey]
+        guard let files = try? FileManager.default.contentsOfDirectory(
+            at: diskDirectory,
+            includingPropertiesForKeys: keys
+        ) else { return }
+
+        var total: Int64 = 0
+        var entries: [(URL, Int64, Date)] = []
+        for file in files {
+            let values = try? file.resourceValues(forKeys: Set(keys))
+            let size = Int64(values?.fileSize ?? 0)
+            let date = values?.contentModificationDate ?? .distantPast
+            total += size
+            entries.append((file, size, date))
+        }
+        guard total > diskCacheLimit else { return }
+
+        let target = Int64(Double(diskCacheLimit) * 0.8)
+        for (file, size, _) in entries.sorted(by: { $0.2 < $1.2 }) {
+            guard total > target else { break }
+            try? FileManager.default.removeItem(at: file)
+            total -= size
+        }
     }
 
     private nonisolated static func loadImage(for item: MediaItem) async -> UIImage? {
