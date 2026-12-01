@@ -1026,8 +1026,20 @@ struct SwipeDeck: View {
                 nanoseconds: UInt64((finalEase + 0.016) * 1_000_000_000)
             )
 
+            // Snap the last fraction of a point onto the slot and hand the
+            // thumbnail over in the same frame. Leaving the card alive for a
+            // frame after the cover made the outline and the pill thumbnail
+            // visible at slightly different positions.
+            if let slot = flightTarget ?? pendingThumbFrameProvider(),
+               slot.width > 0 {
+                var snap = Transaction()
+                snap.disablesAnimations = true
+                withTransaction(snap) {
+                    flightTarget = slot
+                    liftProgress = 1
+                }
+            }
             onMarkLandingCover()
-            try? await Task.sleep(nanoseconds: 16_000_000)
             landFlight(change)
             onMarkFlightLanded()
         }
