@@ -119,15 +119,7 @@ struct MarkedItemsView: View {
 
     private var emptyState: some View {
         VStack(spacing: 35) {
-            ZStack {
-                Circle()
-                    .fill(AppColor.brandSoft)
-                    .frame(width: 90, height: 90)
-
-                Image(systemName: "trash.slash")
-                    .font(.system(size: 36, weight: .regular))
-                    .foregroundStyle(AppColor.brandPrimary)
-            }
+            AppEmptyStateBadge(systemImage: "trash.slash")
 
             VStack(spacing: 12) {
                 Text("没有已标记文件")

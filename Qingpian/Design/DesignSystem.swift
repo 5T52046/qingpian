@@ -809,6 +809,22 @@ struct AppLoadingState: View {
     }
 }
 
+struct AppEmptyStateBadge: View {
+    let systemImage: String
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: 36, weight: .regular))
+            .foregroundStyle(AppColor.brandPrimary)
+            .frame(width: 90, height: 90)
+            .appGlass(
+                in: Circle(),
+                tint: AppColor.brandPrimary.opacity(0.10),
+                interactive: false
+            )
+    }
+}
+
 struct AppEmptyState: View {
     let systemImage: String
     let title: String
@@ -820,10 +836,6 @@ struct AppEmptyState: View {
     /// layout pins the state instead of centering it. `nil` keeps centering.
     var topInset: CGFloat?
 
-    private var badgeFill: Color {
-        onDarkBackground ? Color.white.opacity(0.14) : AppColor.brandSoft
-    }
-
     private var titleColor: Color {
         onDarkBackground ? .white : AppColor.textPrimary
     }
@@ -834,15 +846,7 @@ struct AppEmptyState: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ZStack {
-                Circle()
-                    .fill(badgeFill)
-                    .frame(width: 90, height: 90)
-
-                Image(systemName: systemImage)
-                    .font(.system(size: 36, weight: .regular))
-                    .foregroundStyle(AppColor.brandPrimary)
-            }
+            AppEmptyStateBadge(systemImage: systemImage)
 
             VStack(spacing: AppSpacing.x3) {
                 Text(title)

@@ -643,15 +643,7 @@ private struct CleanupStatusState: View {
 
     var body: some View {
         VStack(spacing: 35) {
-            ZStack {
-                Circle()
-                    .fill(AppColor.brandSoft)
-                    .frame(width: 90, height: 90)
-
-                Image(systemName: systemImage)
-                    .font(.system(size: 36, weight: .regular))
-                    .foregroundStyle(AppColor.brandPrimary)
-            }
+            AppEmptyStateBadge(systemImage: systemImage)
 
             VStack(spacing: 12) {
                 Text(title)
