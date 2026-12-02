@@ -7,30 +7,11 @@ struct WelcomeView: View {
     var body: some View {
         GeometryReader { proxy in
             ScrollView {
-                VStack(spacing: 0) {
-                    Color.clear
-                        .frame(height: topSpacing(for: proxy.size.height))
-
-                    brandMark
-
-                    VStack(spacing: 14) {
-                        Text("清片")
-                            .font(AppType.display)
-                            .foregroundStyle(AppColor.textPrimary)
-
-                        Text("把不必要的图片和视频，一张张滑出去。")
-                            .font(AppType.body)
-                            .foregroundStyle(AppColor.textSecondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.top, 36)
-
-                    steps
-                        .padding(.top, 20)
-
-                    Spacer(minLength: 24)
-                }
-                .padding(.horizontal, 24)
+                AppEmptyState(
+                    systemImage: "photo.on.rectangle",
+                    title: "还没有导入内容",
+                    message: "选择包含照片或视频的文件夹，开始整理。"
+                )
                 .frame(maxWidth: AppSize.maxContentWidth)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: proxy.size.height)
@@ -49,73 +30,5 @@ struct WelcomeView: View {
             }
         }
         .background(AppBackground())
-    }
-
-    private func topSpacing(for height: CGFloat) -> CGFloat {
-        max(28, min(108, height * 0.139))
-    }
-
-    private var brandMark: some View {
-        Image("BrandMark")
-            .resizable()
-            .scaledToFill()
-            .frame(width: 120, height: 120)
-            .clipShape(RoundedRectangle(cornerRadius: 28, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: 28, style: .continuous)
-                    .stroke(AppColor.divider, lineWidth: 1)
-            }
-            .accessibilityHidden(true)
-    }
-
-    private var steps: some View {
-        HStack(spacing: 12) {
-            WelcomeStep(
-                systemImage: "folder.badge.plus",
-                title: "选择文件夹"
-            )
-
-            WelcomeStep(
-                systemImage: "hand.draw",
-                title: "左右滑浏览"
-            )
-
-            WelcomeStep(
-                systemImage: "trash",
-                title: "上滑标记"
-            )
-        }
-    }
-}
-
-private struct WelcomeStep: View {
-    let systemImage: String
-    let title: String
-
-    var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: systemImage)
-                .font(.system(size: 26, weight: .regular))
-                .foregroundStyle(AppColor.brandPrimary)
-                .frame(height: 40)
-
-            Text(title)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(AppColor.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.8)
-                .frame(height: 22)
-        }
-        .frame(maxWidth: .infinity)
-        .frame(height: 110)
-        .background(
-            AppColor.surfacePrimary,
-            in: RoundedRectangle(cornerRadius: 24, style: .continuous)
-        )
-        .overlay {
-            RoundedRectangle(cornerRadius: 24, style: .continuous)
-                .stroke(AppColor.divider, lineWidth: 1)
-        }
-        .accessibilityElement(children: .combine)
     }
 }
