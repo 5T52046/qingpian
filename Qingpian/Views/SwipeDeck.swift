@@ -7,6 +7,8 @@ struct CleanupDeckCommand: Equatable {
     enum Action: Equatable {
         case mark
         case next
+        case undoMark
+        case undoBrowse(BrowseDirection?)
     }
 
     let id = UUID()
@@ -55,6 +57,8 @@ struct SwipeDeck: View {
     let onMarkForDeletion: (CGRect) -> Void
     let onMarkProgress: (CGFloat) -> Void
     let onUndoMark: () -> Void
+    let onUndoAction: () -> Void
+    let hasCurrentItem: Bool
     /// Reports the current card's window rect, corner radius and the photo
     /// already on screen, so the preview can fly the photo out of the card
     /// instead of scaling the whole page.
@@ -73,6 +77,8 @@ struct SwipeDeck: View {
         onMarkForDeletion: @escaping (CGRect) -> Void,
         onMarkProgress: @escaping (CGFloat) -> Void,
         onUndoMark: @escaping () -> Void,
+        onUndoAction: @escaping () -> Void,
+        hasCurrentItem: Bool,
         onPreview: @escaping (CleanupPreviewSource) -> Void,
         pendingThumbFrameProvider: @escaping () -> CGRect?,
         onMarkLandingCover: @escaping () -> Void,
@@ -93,6 +99,8 @@ struct SwipeDeck: View {
         self.onMarkForDeletion = onMarkForDeletion
         self.onMarkProgress = onMarkProgress
         self.onUndoMark = onUndoMark
+        self.onUndoAction = onUndoAction
+        self.hasCurrentItem = hasCurrentItem
         self.onPreview = onPreview
         self.pendingThumbFrameProvider = pendingThumbFrameProvider
         self.onMarkLandingCover = onMarkLandingCover
@@ -329,6 +337,19 @@ struct SwipeDeck: View {
                     markForDeletion(frameDriven: true)
                 case .next:
                     browse(.next)
+                case .undoMark:
+                    guard !isDragging else { return }
+                    undoLastMark(change: onUndoAction)
+                case .undoBrowse(let direction):
+                    guard !isAnimating, !isDragging else { return }
+                    if let direction {
+                        browse(direction, change: onUndoAction)
+                    } else {
+                        Haptics.light()
+                        withAnimation(reduceMotion ? nil : .easeInOut(duration: AppDuration.selection)) {
+                            onUndoAction()
+                        }
+                    }
                 }
             }
         }
@@ -869,7 +890,8 @@ struct SwipeDeck: View {
         min(max(-dragOffset.height / swipeThreshold, 0), 1)
     }
 
-    private func browse(_ direction: BrowseDirection) {
+    private func browse(_ direction: BrowseDirection, change: (() -> Void)? = nil) {
+        let complete = change ?? { onBrowse(direction) }
         switch direction {
         case .previous:
             guard canBrowsePrevious else {
@@ -877,7 +899,7 @@ struct SwipeDeck: View {
                 return
             }
             animateCard(offset: .zero, revealPreviousCard: true) {
-                onBrowse(.previous)
+                complete()
             }
         case .next:
             guard canBrowseNext else {
@@ -888,7 +910,7 @@ struct SwipeDeck: View {
                 offset: CGSize(width: -cardExitDistance, height: 0),
                 revealNextCard: true
             ) {
-                onBrowse(.next)
+                complete()
             }
         }
         Haptics.light()
@@ -914,7 +936,7 @@ struct SwipeDeck: View {
     /// Undo plays the mark animation backwards: the restored card starts
     /// exactly in the pill's thumbnail slot (24 × 24, radius 8) and grows back
     /// down into its resting frame while the pill gives its thumbnail up.
-    private func undoLastMark() {
+    private func undoLastMark(change: (() -> Void)? = nil) {
         guard !isAnimating, canUndoMark else { return }
         Haptics.light()
         isAnimating = true
@@ -922,7 +944,7 @@ struct SwipeDeck: View {
 
         let slot = pendingThumbFrameProvider()
         let duration = reduceMotion ? 0 : markFlightDuration
-        let outgoing = item
+        let outgoing = hasCurrentItem ? item : nil
         // Announce first: the pill pins the thumbnail of the item being undone
         // before the session data changes underneath it.
         onUndoFlightChange(true)
@@ -935,7 +957,7 @@ struct SwipeDeck: View {
             undoOutgoingItem = outgoing
             // Swap the item in the same frame so the restored card is drawn
             // at the slot instead of appearing at full size first.
-            onUndoMark()
+            (change ?? onUndoMark)()
         }
 
         // Animate on the next runloop turn, so the slot-sized card is laid

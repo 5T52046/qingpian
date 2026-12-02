@@ -129,6 +129,19 @@ final class CleanupSession {
         !undoSteps.isEmpty && !isDeleting
     }
 
+    var undoCommand: CleanupDeckCommand.Action? {
+        guard canUndoAction, let step = undoSteps.last else { return nil }
+        switch step {
+        case .mark:
+            return .undoMark
+        case .browse(let fromItemID):
+            if previousRemainingItem?.id == fromItemID { return .undoBrowse(.previous) }
+            if nextRemainingItem?.id == fromItemID { return .undoBrowse(.next) }
+            // Preview navigation may have moved focus without adding history.
+            return .undoBrowse(nil)
+        }
+    }
+
     var canBrowsePrevious: Bool {
         guard let index = currentRemainingIndex else { return false }
         return index > 0

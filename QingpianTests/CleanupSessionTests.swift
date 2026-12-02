@@ -105,6 +105,32 @@ final class CleanupSessionTests: XCTestCase {
         XCTAssertEqual(session.markedCount, 0)
     }
 
+    func testUndoCommandReversesBrowseWithoutRecordingAnotherStep() async throws {
+        let root = try makeTemporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
+        try writeFile(named: "one.jpg", in: root)
+        try writeFile(named: "two.mov", in: root)
+
+        let session = CleanupSession()
+        await session.selectFolder(root)
+        let first = try XCTUnwrap(session.currentItem)
+        session.markCurrentForDeletion()
+        XCTAssertEqual(session.undoCommand, .undoMark)
+        session.undoLastAction()
+        XCTAssertNil(session.undoCommand)
+
+        session.browse(.next)
+        let second = try XCTUnwrap(session.currentItem)
+        session.browse(.previous)
+        XCTAssertEqual(session.undoCommand, .undoBrowse(.next))
+        session.undoLastAction()
+        XCTAssertEqual(session.currentItem?.id, second.id)
+        XCTAssertEqual(session.undoCommand, .undoBrowse(.previous))
+        session.undoLastAction()
+        XCTAssertEqual(session.currentItem?.id, first.id)
+        XCTAssertNil(session.undoCommand)
+    }
+
     /// 预览里翻页只是导航：卡片要跟到当前这张，但 ⌘Z 不能把这次「翻页」
     /// 当成一次清理动作撤回去。
     func testFocusMovesDeckWithoutRecordingUndoStep() async throws {

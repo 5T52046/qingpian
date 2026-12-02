@@ -348,7 +348,7 @@ struct CleanupView: View {
                 title: "这里没有可清理的文件",
                 message: "返回照片页后可以更换文件夹"
             )
-        } else if let item = session.currentItem {
+        } else if let item = session.currentItem ?? session.lastMarkedItem {
             GeometryReader { proxy in
                 SwipeDeck(
                     previousItem: session.previousRemainingItem,
@@ -378,6 +378,8 @@ struct CleanupView: View {
                     onUndoMark: {
                         session.undoLastMark()
                     },
+                    onUndoAction: { session.undoLastAction() },
+                    hasCurrentItem: session.currentItem != nil,
                     onPreview: { source in
                         presentPreview(source)
                     },
@@ -436,13 +438,19 @@ struct CleanupView: View {
                 )
                 .frame(width: max(0, min(proxy.size.width - 40, 680)))
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .opacity(session.currentItem == nil ? 0 : 1)
+                .allowsHitTesting(session.currentItem != nil)
+                .accessibilityHidden(session.currentItem == nil)
             }
-        } else {
-            CleanupStatusState(
-                systemImage: "checkmark.circle.fill",
-                title: "全部已标记",
-                message: "共标记 \(session.markedCount) 个文件"
-            )
+            .overlay {
+                if session.currentItem == nil {
+                    CleanupStatusState(
+                        systemImage: "checkmark.circle.fill",
+                        title: "全部已标记",
+                        message: "共标记 \(session.markedCount) 个文件"
+                    )
+                }
+            }
         }
     }
 
@@ -546,12 +554,8 @@ struct CleanupView: View {
                     accessibilityLabel: "撤销",
                     isEnabled: session.canUndoAction,
                     action: {
-                        Haptics.light()
-                        withAnimation(
-                            reduceMotion ? nil : .easeInOut(duration: AppDuration.selection)
-                        ) {
-                            session.undoLastAction()
-                        }
+                        guard let action = session.undoCommand else { return }
+                        deckCommand = CleanupDeckCommand(action)
                     }
                 ) {
                     CleanupUndoGlyph(
