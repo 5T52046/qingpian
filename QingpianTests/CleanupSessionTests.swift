@@ -5,6 +5,22 @@ import SwiftUI
 
 @MainActor
 final class CleanupSessionTests: XCTestCase {
+    func testFolderReadRecoveryOnlyRequestsAuthorizationForPermissionErrors() {
+        let denied = NSError(domain: NSPOSIXErrorDomain, code: Int(EACCES))
+        let wrapped = NSError(domain: NSCocoaErrorDomain, code: NSFileReadUnknownError,
+                              userInfo: [NSUnderlyingErrorKey: denied])
+        XCTAssertTrue(FolderRecovery.requiresAuthorization(wrapped))
+        XCTAssertTrue(FolderRecovery.requiresAuthorization(
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoPermissionError)
+        ))
+        XCTAssertFalse(FolderRecovery.requiresAuthorization(
+            NSError(domain: NSPOSIXErrorDomain, code: Int(EIO))
+        ))
+        XCTAssertFalse(FolderRecovery.requiresAuthorization(
+            NSError(domain: NSCocoaErrorDomain, code: NSFileReadNoSuchFileError)
+        ))
+    }
+
     func testCleanupAspectRatioPreservesValidSourceRatio() {
         let item = MediaItem(
             url: URL(fileURLWithPath: "/tmp/photo.jpg"),
@@ -253,21 +269,29 @@ final class CleanupSessionTests: XCTestCase {
         XCTAssertNotNil(session.currentItem)
     }
 
-    func testFailedReloadClearsFolderAndRequestsNewAuthorization() async throws {
+    func testFailedReloadPreservesFolderAndCanRetry() async throws {
         let root = try makeTemporaryFolder()
+        defer { try? FileManager.default.removeItem(at: root) }
         try writeFile(named: "one.jpg", in: root)
 
         let session = CleanupSession()
         await session.selectFolder(root)
-        XCTAssertNotNil(session.folderURL)
+        let folderURL = try XCTUnwrap(session.folderURL)
 
         try FileManager.default.removeItem(at: root)
         await session.reload()
 
-        XCTAssertNil(session.folderURL)
-        XCTAssertTrue(session.items.isEmpty)
-        XCTAssertEqual(session.alert?.title, "文件夹需要重新授权")
-        XCTAssertTrue(session.alert?.message.contains("请重新选择") == true)
+        XCTAssertEqual(session.folderURL, folderURL)
+        XCTAssertEqual(session.items.count, 1)
+        XCTAssertEqual(session.alert?.title, "无法读取文件夹")
+        guard case .retry(let retry)? = session.alert?.folderRecovery else {
+            return XCTFail("Expected a retry action")
+        }
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        try writeFile(named: "two.jpg", in: root)
+        await retry()
+        XCTAssertNil(session.alert)
+        XCTAssertEqual(session.items.map { $0.url.lastPathComponent }, ["two.jpg"])
     }
 
     func testFolderBookmarkRestoresSelectedFolder() throws {

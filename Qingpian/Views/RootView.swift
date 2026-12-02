@@ -99,7 +99,20 @@ struct RootView: View {
             .presentationCornerRadius(AppRadius.xl)
         }
         .alert(item: $session.alert) { alert in
-            Alert(
+            if let recovery = alert.folderRecovery {
+                let primary: Alert.Button
+                switch recovery {
+                case .reauthorize:
+                    primary = .default(Text("重新选择")) { isFolderPickerPresented = true }
+                case .retry(let retry):
+                    primary = .default(Text("重试")) { Task { await retry() } }
+                }
+                return Alert(
+                    title: Text(alert.title), message: Text(alert.message),
+                    primaryButton: primary, secondaryButton: .cancel(Text("取消"))
+                )
+            }
+            return Alert(
                 title: Text(alert.title),
                 message: Text(alert.message),
                 dismissButton: .default(Text("好"))

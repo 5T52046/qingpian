@@ -291,9 +291,9 @@ struct MediaScanner: Sendable {
             }
         }
 
-        if items.isEmpty, enumerationError != nil {
+        if items.isEmpty, let enumerationError {
             debugLog("directory enumeration failed: \(describe(enumerationError))")
-            throw MediaScannerError.cannotEnumerate
+            throw enumerationError
         }
 
         if let enumerationError {

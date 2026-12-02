@@ -1,11 +1,32 @@
 import Foundation
 import Observation
+import OSLog
 import SwiftUI
 
 struct SessionAlert: Identifiable {
     let id = UUID()
     let title: String
     let message: String
+    var folderRecovery: FolderRecovery? = nil
+}
+
+enum FolderRecovery {
+    case reauthorize
+    case retry(@MainActor () async -> Void)
+
+    static func requiresAuthorization(_ error: Error) -> Bool {
+        let error = error as NSError
+        if error.domain == NSCocoaErrorDomain && error.code == NSFileReadNoPermissionError {
+            return true
+        }
+        if error.domain == NSPOSIXErrorDomain && [Int(EACCES), Int(EPERM)].contains(error.code) {
+            return true
+        }
+        if let underlying = error.userInfo[NSUnderlyingErrorKey] as? NSError, underlying !== error {
+            return requiresAuthorization(underlying)
+        }
+        return false
+    }
 }
 
 private enum CleanupUndoStep {
@@ -538,9 +559,9 @@ final class CleanupSession {
         isLoading = true
         alert = nil
 
-        let usesActiveScope = scopedURL.map {
+        let usesActiveScope = source != .selected && (scopedURL.map {
             FolderRecord.normalized($0).path == FolderRecord.normalized(url).path
-        } ?? false
+        } ?? false)
         let candidateStarted = usesActiveScope
             ? false
             : url.startAccessingSecurityScopedResource()
@@ -642,17 +663,29 @@ final class CleanupSession {
                 url.stopAccessingSecurityScopedResource()
             }
 
-            #if DEBUG
+            guard generation == loadGeneration else { return }
+
             let nsError = error as NSError
-            let errorMessage = "QINGPIAN folder scan failed: \(nsError.domain)(\(nsError.code)) "
-                + "\(nsError.localizedDescription)\n"
-            FileHandle.standardError.write(Data(errorMessage.utf8))
-            #endif
-            invalidateFolder(
-                after: source,
-                folderName: url.lastPathComponent,
-                clearsCurrentFolder: usesActiveScope || source == .restored
-            )
+            Logger(subsystem: "com.edy.qingpian", category: "FolderAccess")
+                .error("Folder read failed: domain=\(nsError.domain, privacy: .public) code=\(nsError.code) scopeStarted=\(candidateStarted) reusedScope=\(usesActiveScope)")
+            if FolderRecovery.requiresAuthorization(error) {
+                alert = SessionAlert(
+                    title: "文件夹需要重新授权",
+                    message: "请在文件中重新选择这个文件夹，允许清片访问。",
+                    folderRecovery: .reauthorize
+                )
+            } else {
+                alert = SessionAlert(
+                    title: "无法读取文件夹",
+                    message: "可以再试一次。若仍失败，请先确认能在「文件」中打开这个文件夹。",
+                    folderRecovery: .retry { [weak self] in
+                        await self?.loadFolder(
+                            url, source: source, recordID: recordID,
+                            persistBookmark: persistBookmark
+                        )
+                    }
+                )
+            }
         }
 
         isLoading = false
@@ -853,38 +886,6 @@ final class CleanupSession {
             $0.id == folder.id || $0.matches(folder.url)
         }
         folders.insert(folder, at: 0)
-    }
-
-    private func invalidateFolder(
-        after source: FolderLoadSource,
-        folderName: String,
-        clearsCurrentFolder: Bool
-    ) {
-        if clearsCurrentFolder {
-            stopSecurityScope()
-            activeFolderID = nil
-            folderURL = nil
-            items = []
-            markedIDs = []
-            markHistory = []
-            undoSteps = []
-            currentItemID = nil
-        }
-
-        let message: String
-        switch source {
-        case .restored:
-            message = "上次选择的“\(folderName)”授权已失效。请在 Files 中重新选择这个文件夹。"
-        case .selected:
-            message = "Files 没有返回“\(folderName)”的读取权限。请重新选择并确认允许访问。"
-        case .reloaded:
-            message = "“\(folderName)”的访问权限已失效。请重新选择这个文件夹。"
-        }
-
-        alert = SessionAlert(
-            title: "文件夹需要重新授权",
-            message: message
-        )
     }
 
     private func stopSecurityScope() {
