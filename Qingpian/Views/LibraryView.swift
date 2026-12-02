@@ -395,6 +395,14 @@ private struct CommandBarCleanupButton: View {
     }
 }
 
+/// Keep the menu and its trigger on the same glass variant and contrast state.
+private struct GalleryMoreGlassAppearance {
+    let overlaysMedia: Bool
+
+    var variant: AppGlassVariant { overlaysMedia ? .clear : .regular }
+    var foreground: Color { overlaysMedia ? .white : .primary }
+}
+
 private struct CommandBarMoreButton: View {
     @ObservedObject private var style = CommandBarStyleModel.shared
     let isExpanded: Bool
@@ -402,17 +410,18 @@ private struct CommandBarMoreButton: View {
     let onFrameChange: (CGRect) -> Void
 
     var body: some View {
+        let appearance = GalleryMoreGlassAppearance(overlaysMedia: style.rightIsWhite)
         Button(action: onTap) {
             ZStack {
                 CommandBarCircleLabel(
                     systemImage: "ellipsis",
-                    isDark: style.rightIsWhite
+                    isDark: appearance.overlaysMedia
                 )
                 .opacity(isExpanded ? 0 : 1)
 
                 CommandBarCircleLabel(
                     systemImage: "xmark",
-                    isDark: style.rightIsWhite
+                    isDark: appearance.overlaysMedia
                 )
                 .opacity(isExpanded ? 1 : 0)
             }
@@ -421,8 +430,8 @@ private struct CommandBarMoreButton: View {
         .buttonStyle(
             LiquidGlassPressStyle(
                 shape: Circle(),
-                variant: style.rightIsWhite ? .clear : .regular,
-                dimsBackdrop: style.rightIsWhite
+                variant: appearance.variant,
+                dimsBackdrop: appearance.overlaysMedia
             )
         )
         .animation(.easeOut(duration: 0.2), value: style.rightIsWhite)
@@ -436,6 +445,7 @@ private struct CommandBarMoreButton: View {
 }
 
 private struct GalleryMoreMenu: View {
+    @ObservedObject private var style = CommandBarStyleModel.shared
     @Binding var filter: GalleryFilter
     @Binding var isMagazineLayout: Bool
     let onDismiss: () -> Void
@@ -445,14 +455,21 @@ private struct GalleryMoreMenu: View {
         [.all, .images, .videos]
     }
 
+    private var appearance: GalleryMoreGlassAppearance {
+        GalleryMoreGlassAppearance(overlaysMedia: style.rightIsWhite)
+    }
+
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 28, style: .continuous)
         ZStack {
-            RoundedRectangle(cornerRadius: 28, style: .continuous)
-                .fill(.clear)
-                .glassEffect(
-                    .clear.tint(.black.opacity(0.32)),
-                    in: RoundedRectangle(cornerRadius: 28, style: .continuous)
-                )
+            shape.fill(.clear)
+                .appGlass(in: shape, variant: appearance.variant, interactive: false)
+                .background {
+                    if appearance.overlaysMedia {
+                        shape.fill(.black.opacity(0.35))
+                    }
+                }
+                .allowsHitTesting(false)
 
             VStack(spacing: 0) {
                 ForEach(
@@ -476,7 +493,7 @@ private struct GalleryMoreMenu: View {
                 Spacer().frame(height: 14)
 
                 Rectangle()
-                    .fill(.white.opacity(0.16))
+                    .fill(appearance.foreground.opacity(0.16))
                     .frame(height: 0.5)
 
                 Spacer().frame(height: 14)
@@ -493,7 +510,7 @@ private struct GalleryMoreMenu: View {
                 Spacer().frame(height: 14)
 
                 Rectangle()
-                    .fill(.white.opacity(0.16))
+                    .fill(appearance.foreground.opacity(0.16))
                     .frame(height: 0.5)
 
                 Spacer().frame(height: 14)
@@ -510,6 +527,7 @@ private struct GalleryMoreMenu: View {
             .padding(.vertical, 14)
         }
         .frame(width: 173, height: 290)
+        .animation(.easeOut(duration: 0.2), value: appearance.overlaysMedia)
     }
 
     private func menuTitle(for option: GalleryFilter) -> String {
@@ -531,20 +549,20 @@ private struct GalleryMoreMenu: View {
             HStack(spacing: 0) {
                 Image(systemName: "checkmark")
                     .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(appearance.foreground)
                     .frame(width: 20, height: 22)
                     .opacity(selected ? 1 : 0)
 
                 Text(title)
                     .font(.system(size: 17, weight: .regular))
-                    .foregroundStyle(.white)
+                    .foregroundStyle(appearance.foreground)
                     .padding(.leading, 12)
 
                 Spacer(minLength: 0)
 
                 Image(systemName: "chevron.right")
                     .font(.system(size: 13, weight: .semibold))
-                    .foregroundStyle(.white.opacity(0.85))
+                    .foregroundStyle(appearance.foreground.opacity(0.85))
                     .frame(width: 13, height: 22)
                     .opacity(showsChevron ? 1 : 0)
             }
