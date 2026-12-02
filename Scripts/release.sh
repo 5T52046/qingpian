@@ -74,25 +74,51 @@ if [ "$AHEAD" -ne 0 ]; then
     fail "HEAD does not contain origin/main ($AHEAD commits missing)"
 fi
 
-UNMERGED="$(git branch -a --no-merged HEAD | sed 's/^[* ] //' | grep -v '^HEAD' || true)"
+PAUSED_REFS="$ROOT/Scripts/release-paused-refs.tsv"
+PAUSED_WORKTREES="$ROOT/Scripts/release-paused-worktrees.tsv"
+
+REF_LIST="$(git for-each-ref --no-merged=HEAD \
+    --format='%(objectname)%09%(refname)%09%(symref)' refs/heads refs/remotes)"
+UNMERGED=""
+while IFS=$'\t' read -r sha ref symbolic_target; do
+    [ -n "$ref" ] || continue
+    # Remote HEAD aliases are not branches; their target is checked separately.
+    [ -z "$symbolic_target" ] || continue
+    if grep -Fqx -- "$sha"$'\t'"$ref" "$PAUSED_REFS"; then
+        printf 'Paused ref: %s (%s)\n' "$ref" "$sha"
+    else
+        UNMERGED+="$ref ($sha)"$'\n'
+    fi
+done <<< "$REF_LIST"
 if [ -n "$UNMERGED" ] && [ "$ALLOW_UNMERGED" -eq 0 ]; then
-    echo "Branches not merged into HEAD:" >&2
-    echo "$UNMERGED" >&2
-    fail "merge, delete or explicitly allow unmerged branches with --allow-unmerged"
+    echo "Unmerged refs not registered at their current SHA:" >&2
+    printf '%s' "$UNMERGED" >&2
+    fail "review, merge, archive or register each paused ref at its current SHA"
 fi
 
 if [ "$ALLOW_DIRTY_WORKTREES" -eq 0 ]; then
     DIRTY_WORKTREES=""
-    while IFS= read -r path; do
-        [ "$path" = "$ROOT" ] && continue
-        if [ -n "$(git -C "$path" status --porcelain 2>/dev/null)" ]; then
-            DIRTY_WORKTREES="${DIRTY_WORKTREES}${path}"$'\n'
-        fi
-    done < <(git worktree list --porcelain | awk '/^worktree / {print $2}')
+    while IFS= read -r -d '' entry; do
+        case "$entry" in
+            'worktree '*) path="${entry#worktree }" ;;
+            '')
+                [ "$path" != "$ROOT" ] || continue
+                status="$(git -C "$path" status --porcelain)" || fail "cannot inspect worktree: $path"
+                [ -n "$status" ] || continue
+                sha="$(git -C "$path" rev-parse HEAD)" || fail "cannot resolve worktree HEAD: $path"
+                ref="$(git -C "$path" symbolic-ref -q HEAD || true)"
+                if [ -n "$ref" ] && grep -Fqx -- "$sha"$'\t'"$ref"$'\t'"$path" "$PAUSED_WORKTREES"; then
+                    printf 'Paused dirty worktree: %s (%s)\n' "$path" "$ref"
+                else
+                    DIRTY_WORKTREES+="$path"$'\n'
+                fi
+                ;;
+        esac
+    done < <(git worktree list --porcelain -z)
     if [ -n "$DIRTY_WORKTREES" ]; then
         echo "Other worktrees have uncommitted changes:" >&2
         printf '%s' "$DIRTY_WORKTREES" >&2
-        fail "commit/archive those worktrees or use --allow-dirty-worktrees"
+        fail "commit/archive those worktrees or explicitly register a paused worktree"
     fi
 fi
 
