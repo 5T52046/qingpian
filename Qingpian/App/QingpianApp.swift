@@ -612,11 +612,20 @@ struct LockScreenView: View {
                         .padding(.top, 4)
                 }
 
-                Button("解锁") {
+                Button {
                     controller.authenticate()
+                } label: {
+                    Text("解锁")
+                        .font(AppType.button)
+                        .foregroundStyle(.white)
+                        .frame(width: 200, height: 60)
                 }
-                .buttonStyle(AppContentPrimaryButtonStyle())
-                .frame(width: 200)
+                .buttonStyle(
+                    LiquidGlassPressStyle(
+                        shape: Capsule(),
+                        tint: AppColor.brandPrimary
+                    )
+                )
                 .disabled(controller.isAuthenticating)
                 .padding(.top, 12)
             }
