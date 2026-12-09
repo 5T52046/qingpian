@@ -71,20 +71,29 @@ struct MarkedItemsView: View {
             let currentIDs = Set(items.map(\.id))
             selectedIDs.formIntersection(currentIDs)
         }
-        .confirmationDialog(
-            "处理 \(items.count) 个已标记文件？",
-            isPresented: $showsDeleteOptions,
-            titleVisibility: .visible
-        ) {
-            Button("删除本地文件", role: .destructive) {
-                onDeleteLocalFiles()
+        .overlay {
+            if showsDeleteOptions {
+                AppDialog(
+                    title: "处理 \(items.count) 个已标记文件？",
+                    message: "删除本地文件会从所选文件夹永久移除；仅移除记录会保留文件。",
+                    actions: [
+                        AppDialogAction(
+                            title: "删除本地文件",
+                            kind: .destructive
+                        ) {
+                            showsDeleteOptions = false
+                            onDeleteLocalFiles()
+                        },
+                        AppDialogAction(title: "仅移除记录") {
+                            showsDeleteOptions = false
+                            removeAllMarks()
+                        },
+                        AppDialogAction(title: "取消", kind: .cancel) {
+                            showsDeleteOptions = false
+                        }
+                    ]
+                )
             }
-            Button("仅移除记录") {
-                removeAllMarks()
-            }
-            Button("取消", role: .cancel) {}
-        } message: {
-            Text("删除本地文件会从所选文件夹永久移除；仅移除记录会保留文件。")
         }
     }
 

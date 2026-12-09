@@ -98,26 +98,48 @@ struct RootView: View {
             .presentationDragIndicator(.hidden)
             .presentationCornerRadius(AppRadius.xl)
         }
-        .alert(item: $session.alert) { alert in
-            if let recovery = alert.folderRecovery {
-                let primary: Alert.Button
-                switch recovery {
-                case .reauthorize:
-                    primary = .default(Text("重新选择")) { isFolderPickerPresented = true }
-                case .retry(let retry):
-                    primary = .default(Text("重试")) { Task { await retry() } }
-                }
-                return Alert(
-                    title: Text(alert.title), message: Text(alert.message),
-                    primaryButton: primary, secondaryButton: .cancel(Text("取消"))
+        .overlay {
+            if let alert = session.alert {
+                AppDialog(
+                    title: alert.title,
+                    message: alert.message,
+                    actions: sessionAlertActions(for: alert)
                 )
             }
-            return Alert(
-                title: Text(alert.title),
-                message: Text(alert.message),
-                dismissButton: .default(Text("好"))
-            )
         }
+    }
+
+    private func sessionAlertActions(
+        for alert: SessionAlert
+    ) -> [AppDialogAction] {
+        guard let recovery = alert.folderRecovery else {
+            return [
+                AppDialogAction(title: "好", kind: .cancel) {
+                    session.alert = nil
+                }
+            ]
+        }
+
+        let primary: AppDialogAction
+        switch recovery {
+        case .reauthorize:
+            primary = AppDialogAction(title: "重新选择") {
+                session.alert = nil
+                isFolderPickerPresented = true
+            }
+        case .retry(let retry):
+            primary = AppDialogAction(title: "重试") {
+                session.alert = nil
+                Task { await retry() }
+            }
+        }
+
+        return [
+            primary,
+            AppDialogAction(title: "取消", kind: .cancel) {
+                session.alert = nil
+            }
+        ]
     }
 
     private func presentFolderAccess() {
@@ -194,22 +216,24 @@ private struct FolderListView: View {
                 bottomBar
             }
         }
-        .confirmationDialog(
-            deletionPrompt,
-            isPresented: isDeletionDialogPresented,
-            titleVisibility: .visible
-        ) {
-            Button("取消", role: .cancel) {
-                foldersPendingDeletion = []
+        .overlay {
+            if !foldersPendingDeletion.isEmpty {
+                AppDialog(
+                    title: deletionPrompt,
+                    message: "本地文件夹和其中的文件不会被删除，之后仍可重新添加。",
+                    actions: [
+                        AppDialogAction(title: "移除记录", kind: .destructive) {
+                            let folders = foldersPendingDeletion
+                            foldersPendingDeletion = []
+                            selectedFolderIDs.removeAll()
+                            onDeleteFolders(folders)
+                        },
+                        AppDialogAction(title: "取消", kind: .cancel) {
+                            foldersPendingDeletion = []
+                        }
+                    ]
+                )
             }
-            Button("移除记录", role: .destructive) {
-                let folders = foldersPendingDeletion
-                foldersPendingDeletion = []
-                selectedFolderIDs.removeAll()
-                onDeleteFolders(folders)
-            }
-        } message: {
-            Text("本地文件夹和其中的文件不会被删除，之后仍可重新添加。")
         }
         .task {
             session.loadFolderCoversIfNeeded()
@@ -235,24 +259,19 @@ private struct FolderListView: View {
                 pickerError = FolderPickerError(message: error.localizedDescription)
             }
         }
-        .alert(item: $pickerError) { error in
-            Alert(
-                title: Text("无法添加文件夹"),
-                message: Text(error.message),
-                dismissButton: .default(Text("好"))
-            )
-        }
-    }
-
-    private var isDeletionDialogPresented: Binding<Bool> {
-        Binding(
-            get: { !foldersPendingDeletion.isEmpty },
-            set: { isPresented in
-                if !isPresented {
-                    foldersPendingDeletion = []
-                }
+        .overlay {
+            if let pickerError {
+                AppDialog(
+                    title: "无法添加文件夹",
+                    message: pickerError.message,
+                    actions: [
+                        AppDialogAction(title: "好", kind: .cancel) {
+                            self.pickerError = nil
+                        }
+                    ]
+                )
             }
-        )
+        }
     }
 
     private var header: some View {
