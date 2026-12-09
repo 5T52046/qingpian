@@ -7,7 +7,6 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
-		A9D1A1000000000000000001 /* AppDialog.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D1A1000000000000000002 /* AppDialog.swift */; };
 		01910E2640B2042FDA0EFCB4 /* GalleryMasonryMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862B449DE31737A4DAA832AD /* GalleryMasonryMathTests.swift */; };
 		06698F119E0D9B5B82205A7A /* ThumbnailRailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B395745BE689C1B5474B80F4 /* ThumbnailRailView.swift */; };
 		21261E379E6869BF698B257B /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4143E85DC5241868AB9DEB0 /* DesignSystem.swift */; };
@@ -63,7 +62,6 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
-		A9D1A1000000000000000002 /* AppDialog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppDialog.swift; sourceTree = "<group>"; };
 		044E846E7EE52ED60127D58F /* MarkLiftGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkLiftGeometryTests.swift; sourceTree = "<group>"; };
 		076248D62BC5EE0028E87F2C /* FolderBookmarkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderBookmarkStore.swift; sourceTree = "<group>"; };
 		0E3BB84D2BD840890E5C514D /* PreviewHeroGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewHeroGeometryTests.swift; sourceTree = "<group>"; };
@@ -174,7 +172,6 @@
 			isa = PBXGroup;
 			children = (
 				477838DF8F1A03AB7B0426E2 /* CleanupCardMetrics.swift */,
-				A9D1A1000000000000000002 /* AppDialog.swift */,
 				A4143E85DC5241868AB9DEB0 /* DesignSystem.swift */,
 				C1FABCFD8642B00EE2FD2558 /* MarkLiftGeometry.swift */,
 			);
@@ -359,7 +356,6 @@
 			buildActionMask = 2147483647;
 			files = (
 				AAEC179BD2E830CE1C4452EA /* CleanupCardMetrics.swift in Sources */,
-				A9D1A1000000000000000001 /* AppDialog.swift in Sources */,
 				4EB194FEB5503F5B1A92A274 /* CleanupSession.swift in Sources */,
 				F3E35EFD1667A6A570583A4E /* CleanupView.swift in Sources */,
 				21261E379E6869BF698B257B /* DesignSystem.swift in Sources */,

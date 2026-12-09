@@ -25,7 +25,7 @@ final class QingpianUITests: XCTestCase {
             app.staticTexts["1 个文件夹"]
                 .waitForExistence(timeout: 5)
         )
-        XCTAssertTrue(app.buttons["添加文件夹或文件"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["添加文件夹"].waitForExistence(timeout: 5))
         XCTAssertTrue(
             app.buttons.matching(
                 NSPredicate(format: "label BEGINSWITH %@", "文件夹记录：")
@@ -52,9 +52,6 @@ final class QingpianUITests: XCTestCase {
             app.staticTexts["本地文件夹和其中的文件不会被删除，之后仍可重新添加。"]
                 .waitForExistence(timeout: 5)
         )
-        let dialog = app.otherElements["app.dialog"]
-        XCTAssertTrue(dialog.waitForExistence(timeout: 3))
-        XCTAssertEqual(dialog.frame.width, 300, accuracy: 0.5)
     }
 
     func testGallerySettingsCanReopen() throws {
@@ -515,9 +512,6 @@ final class QingpianUITests: XCTestCase {
         XCTAssertTrue(
             app.buttons["删除本地文件"].waitForExistence(timeout: 3)
         )
-        let dialog = app.otherElements["app.dialog"]
-        XCTAssertTrue(dialog.waitForExistence(timeout: 3))
-        XCTAssertEqual(dialog.frame.width, 300, accuracy: 0.5)
         let recordOnlyButton = app.buttons["仅移除记录"]
         XCTAssertTrue(recordOnlyButton.exists)
         recordOnlyButton.tap()
