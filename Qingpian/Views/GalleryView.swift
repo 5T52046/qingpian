@@ -197,6 +197,21 @@ struct GalleryView: View {
             }
         }
         .coordinateSpace(name: GalleryCoordinateSpace.viewport)
+        .overlay(alignment: .top) {
+            if hideStatusBar, !isPreviewPresented {
+                Color.clear
+                    .frame(height: 60)
+                    .contentShape(Rectangle())
+                    .onTapGesture {
+                        withAnimation(
+                            reduceMotion ? nil : .easeOut(duration: 0.35)
+                        ) {
+                            scrollPosition.scrollTo(y: 0)
+                        }
+                    }
+                    .accessibilityHidden(true)
+            }
+        }
         // Follow the app's appearance setting instead of forcing dark: the
         // canvas is white in light mode and black in dark mode.
         .preferredColorScheme(appearance.colorScheme)
