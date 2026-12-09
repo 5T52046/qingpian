@@ -489,7 +489,7 @@ final class QingpianUITests: XCTestCase {
         )
     }
 
-    func testDeleteConfirmationPrimaryActionUsesDeleteLabel() throws {
+    func testMarkedDeleteOffersLocalFileAndRecordOnlyChoices() throws {
         let app = XCUIApplication()
         app.launchArguments = [
             "--demo-folder",
@@ -509,15 +509,15 @@ final class QingpianUITests: XCTestCase {
         XCTAssertTrue(deleteButton.waitForExistence(timeout: 5))
         deleteButton.tap()
 
-        let dialogDeleteButton = app.buttons["删除"]
-        XCTAssertTrue(dialogDeleteButton.waitForExistence(timeout: 3))
-        XCTAssertFalse(app.buttons["选择"].exists)
-        // The delete confirmation is an alert now (stacked buttons), so it
-        // dismisses with the titled 取消 button rather than an outside tap.
-        let cancelButton = app.buttons["取消"]
-        XCTAssertTrue(cancelButton.waitForExistence(timeout: 3))
-        cancelButton.tap()
-        XCTAssertTrue(dialogDeleteButton.waitForNonExistence(timeout: 3))
+        XCTAssertTrue(
+            app.buttons["删除本地文件"].waitForExistence(timeout: 3)
+        )
+        let recordOnlyButton = app.buttons["仅移除记录"]
+        XCTAssertTrue(recordOnlyButton.exists)
+        recordOnlyButton.tap()
+        XCTAssertTrue(
+            app.staticTexts["没有已标记文件"].waitForExistence(timeout: 3)
+        )
     }
 
     func testGalleryCommandBarUsesSingleHorizontalRow() throws {

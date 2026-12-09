@@ -33,7 +33,6 @@ struct CleanupView: View {
     /// `PreviewHeroGeometry.chromeReveal` 曲线，照片缩小时两边的按钮同时回来。
     @State private var cleanupChromeOpacity: Double = 1
     @State private var previewDismissTask: Task<Void, Never>?
-    @State private var showsDeleteConfirmation = false
     @State private var showsMarkedItems = false
     @State private var markDragProgress: CGFloat = 0
     @State private var pillPulse: CGFloat = 1
@@ -142,33 +141,18 @@ struct CleanupView: View {
             MarkedItemsView(
                 session: session,
                 onClose: { showsMarkedItems = false },
-                onRequestDelete: {
+                onDeleteLocalFiles: {
                     showsMarkedItems = false
-                    // Let the sheet finish dismissing before the page-level
-                    // confirmation appears, otherwise it is swallowed.
+                    // Let the sheet finish dismissing before the result alert
+                    // can be presented from the cleanup page.
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) {
-                        showsDeleteConfirmation = true
+                        Task { await session.deleteMarkedFiles() }
                     }
                 }
             )
             .presentationDetents([.large])
             .presentationDragIndicator(.hidden)
             .presentationCornerRadius(AppRadius.xl)
-        }
-        // 苹果的删除确认是 Alert：上下排按钮、系统约 300pt 宽，
-        // 不是 action sheet 形态的 confirmationDialog。
-        .alert(
-            "永久删除 \(session.markedCount) 个文件？",
-            isPresented: $showsDeleteConfirmation
-        ) {
-            Button("取消", role: .cancel) {}
-            Button("删除", role: .destructive) {
-                Task {
-                    await session.deleteMarkedFiles()
-                }
-            }
-        } message: {
-            Text("这些文件会直接从所选文件夹中移除，此操作无法撤销")
         }
         // 预览里翻到哪一张，下面那摞卡片就跟到哪一张。这样下拉露出背景时
         // 看到的就是同一张照片，松手回落的落点也天然正确。

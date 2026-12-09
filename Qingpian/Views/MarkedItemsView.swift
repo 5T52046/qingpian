@@ -3,22 +3,23 @@ import SwiftUI
 struct MarkedItemsView: View {
     let session: CleanupSession
     let onClose: () -> Void
-    /// Asks the cleanup page to confirm deleting every marked file.
-    let onRequestDelete: () -> Void
+    /// Deletes every marked file from the selected folder.
+    let onDeleteLocalFiles: () -> Void
 
     @State private var previewItem: MediaItem?
     @State private var previewSourceFrame: CGRect?
     @State private var tileFrames: [String: CGRect] = [:]
     @State private var selectedIDs: Set<String> = []
+    @State private var showsDeleteOptions = false
 
     init(
         session: CleanupSession,
         onClose: @escaping () -> Void,
-        onRequestDelete: @escaping () -> Void = {}
+        onDeleteLocalFiles: @escaping () -> Void = {}
     ) {
         self.session = session
         self.onClose = onClose
-        self.onRequestDelete = onRequestDelete
+        self.onDeleteLocalFiles = onDeleteLocalFiles
         let markedIDs = Set(session.markedForDeletion.map(\.id))
         _selectedIDs = State(initialValue: markedIDs)
     }
@@ -69,6 +70,21 @@ struct MarkedItemsView: View {
         .onChange(of: items.map(\.id)) {
             let currentIDs = Set(items.map(\.id))
             selectedIDs.formIntersection(currentIDs)
+        }
+        .confirmationDialog(
+            "处理 \(items.count) 个已标记文件？",
+            isPresented: $showsDeleteOptions,
+            titleVisibility: .visible
+        ) {
+            Button("删除本地文件", role: .destructive) {
+                onDeleteLocalFiles()
+            }
+            Button("仅移除记录") {
+                removeAllMarks()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text("删除本地文件会从所选文件夹永久移除；仅移除记录会保留文件。")
         }
     }
 
@@ -208,7 +224,9 @@ struct MarkedItemsView: View {
 
             // Deleting the marked files lives here now: the cleanup page's
             // top bar no longer carries it (design 41:2058).
-            Button(action: onRequestDelete) {
+            Button {
+                showsDeleteOptions = true
+            } label: {
                 Image(systemName: "trash")
                     .font(.system(size: 19, weight: .regular))
                     .foregroundStyle(
@@ -230,6 +248,15 @@ struct MarkedItemsView: View {
             .accessibilityLabel("删除已标记文件")
         }
         .frame(width: 342)
+    }
+
+    private func removeAllMarks() {
+        let ids = Set(items.map(\.id))
+        withAnimation(.easeInOut(duration: AppDuration.selection)) {
+            session.unmarkForDeletion(ids: ids)
+            selectedIDs.removeAll()
+        }
+        Haptics.success()
     }
 
     private func toggleSelection(for item: MediaItem) {
