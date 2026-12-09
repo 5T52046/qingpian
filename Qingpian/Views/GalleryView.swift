@@ -376,6 +376,11 @@ struct GalleryView: View {
             .padding(.bottom, AppSpacing.x3)
         }
         .scrollPosition($scrollPosition)
+        .background {
+            GalleryScrollToTopEnabler()
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+        }
         .onGeometryChange(for: CGRect.self) { proxy in
             proxy.frame(in: .global)
         } action: { frame in
@@ -1824,6 +1829,60 @@ struct GalleryLayoutSnapshot {
 /// its first gesture: once a pinch had settled into a new column count the
 /// recognizer never delivered another `onChanged`, so a second pinch did
 /// nothing. A UIKit recognizer resets reliably and can be re-used.
+/// Enables the native status-bar tap-to-scroll-to-top behavior.
+///
+/// SwiftUI does not expose `UIScrollView.scrollsToTop`. When several scroll
+/// views coexist, UIKit also disables the gesture unless exactly one opts in.
+private struct GalleryScrollToTopEnabler: UIViewRepresentable {
+    func makeUIView(context: Context) -> UIView {
+        let view = UIView()
+        view.backgroundColor = .clear
+        view.isUserInteractionEnabled = false
+        return view
+    }
+
+    func updateUIView(_ uiView: UIView, context: Context) {
+        for delay in [0.0, 0.1, 0.4, 0.8, 1.5, 3.0] {
+            DispatchQueue.main.asyncAfter(deadline: .now() + delay) {
+                enable(in: uiView)
+            }
+        }
+    }
+
+    private func enable(in host: UIView) {
+        guard let window = host.window else { return }
+
+        var scrollViews: [UIScrollView] = []
+        func collect(_ view: UIView) {
+            if let scrollView = view as? UIScrollView {
+                scrollViews.append(scrollView)
+            }
+            for subview in view.subviews {
+                collect(subview)
+            }
+        }
+        collect(window)
+
+        let identified = scrollViews.first {
+            $0.accessibilityIdentifier == "gallery.scroll"
+        }
+        let target = identified ?? scrollViews
+            .filter {
+                $0.bounds.height > 0
+                    && $0.contentSize.height > $0.bounds.height + 1
+            }
+            .max {
+                $0.bounds.width * $0.bounds.height
+                    < $1.bounds.width * $1.bounds.height
+            }
+        guard let target else { return }
+
+        for scrollView in scrollViews {
+            scrollView.scrollsToTop = scrollView === target
+        }
+    }
+}
+
 private struct GalleryPinchInstaller: UIViewRepresentable {
     let isEnabled: Bool
     let onBegan: (CGPoint, CGSize) -> Void
