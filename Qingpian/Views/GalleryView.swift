@@ -200,7 +200,7 @@ struct GalleryView: View {
         .overlay(alignment: .top) {
             if hideStatusBar, !isPreviewPresented {
                 Color.clear
-                    .frame(height: 60)
+                    .frame(height: 120)
                     .contentShape(Rectangle())
                     .onTapGesture {
                         withAnimation(
