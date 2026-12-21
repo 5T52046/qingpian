@@ -203,7 +203,8 @@ struct MediaPreviewView: View {
                     },
                     onDidEndDragging: {
                         coordinator.pagerDidEndDragging()
-                    }
+                    },
+                    onToggleChrome: toggleChrome
                 )
                 .ignoresSafeArea()
                 .accessibilityIdentifier("mediaPreview.pager")
@@ -221,9 +222,6 @@ struct MediaPreviewView: View {
                 .scaleEffect(contentScale)
                 .offset(dragOffset)
                 .simultaneousGesture(dismissGesture)
-                .simultaneousGesture(
-                    TapGesture().onEnded { toggleChrome() }
-                )
 
                 VStack(spacing: 0) {
                     previewHeader(for: currentItem)
@@ -1068,6 +1066,10 @@ struct MediaPreviewPage: View {
     let item: MediaItem
     @ObservedObject var playback: PreviewPlaybackState
 
+    private var isZoomed: Bool {
+        playback.zoomedItemID == item.id
+    }
+
     var body: some View {
         GeometryReader { proxy in
             Group {
@@ -1079,6 +1081,14 @@ struct MediaPreviewPage: View {
                 }
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
+            .scaleEffect(
+                isZoomed ? 2.5 : 1,
+                anchor: isZoomed ? playback.zoomAnchor : .center
+            )
+            .animation(
+                .spring(response: 0.34, dampingFraction: 0.86),
+                value: playback.zoomedItemID
+            )
             .offset(
                 y: PreviewGeometry.screenBounds.midY
                     - proxy.frame(in: .global).midY

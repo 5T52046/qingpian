@@ -15,6 +15,8 @@ final class PreviewPlaybackState: ObservableObject {
     /// a global-frame correction that would otherwise cancel any movement of
     /// the pager itself.
     @Published var pullOffset: CGSize = .zero
+    @Published var zoomedItemID: MediaItem.ID?
+    @Published var zoomAnchor: UnitPoint = .center
 
     init(activeID: MediaItem.ID? = nil, player: AVPlayer? = nil) {
         self.activeID = activeID
@@ -36,6 +38,7 @@ struct PreviewPagerView: UIViewRepresentable {
     var onSettle: (Int) -> Void
     var onWillBeginDragging: () -> Void
     var onDidEndDragging: () -> Void
+    var onToggleChrome: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -82,6 +85,22 @@ struct PreviewPagerView: UIViewRepresentable {
         controller.onSettle = onSettle
         controller.onWillBeginDragging = onWillBeginDragging
         controller.onDidEndDragging = onDidEndDragging
+        controller.onToggleChrome = onToggleChrome
+
+        let doubleTap = UITapGestureRecognizer(
+            target: controller,
+            action: #selector(PreviewPagerController.handleDoubleTap(_:))
+        )
+        doubleTap.numberOfTapsRequired = 2
+        let singleTap = UITapGestureRecognizer(
+            target: controller,
+            action: #selector(PreviewPagerController.handleSingleTap(_:))
+        )
+        singleTap.numberOfTapsRequired = 1
+        singleTap.require(toFail: doubleTap)
+        collectionView.addGestureRecognizer(doubleTap)
+        collectionView.addGestureRecognizer(singleTap)
+
         controller.reload()
         return collectionView
     }
@@ -92,6 +111,7 @@ struct PreviewPagerView: UIViewRepresentable {
         controller.onSettle = onSettle
         controller.onWillBeginDragging = onWillBeginDragging
         controller.onDidEndDragging = onDidEndDragging
+        controller.onToggleChrome = onToggleChrome
         controller.update(items: items)
     }
 
@@ -139,6 +159,38 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     var onSettle: ((Int) -> Void)?
     var onWillBeginDragging: (() -> Void)?
     var onDidEndDragging: (() -> Void)?
+    var onToggleChrome: (() -> Void)?
+
+    @objc func handleSingleTap(_ recognizer: UITapGestureRecognizer) {
+        guard recognizer.state == .ended else { return }
+        onToggleChrome?()
+    }
+
+    @objc func handleDoubleTap(_ recognizer: UITapGestureRecognizer) {
+        guard recognizer.state == .ended,
+              let collectionView,
+              collectionView.bounds.width > 0,
+              !items.isEmpty else { return }
+        let stride = pageStride(of: collectionView)
+        let index = min(
+            max(Int((collectionView.contentOffset.x / stride).rounded()), 0),
+            items.count - 1
+        )
+        let itemID = items[index].id
+        if playback.zoomedItemID == itemID {
+            playback.zoomedItemID = nil
+            playback.zoomAnchor = .center
+            return
+        }
+        let indexPath = IndexPath(item: index, section: 0)
+        let cell = collectionView.cellForItem(at: indexPath)
+        let pagePoint = cell.map { recognizer.location(in: $0) }
+            ?? recognizer.location(in: collectionView)
+        let x = min(max(pagePoint.x / max(collectionView.bounds.width, 1), 0), 1)
+        let y = min(max(pagePoint.y / max(collectionView.bounds.height, 1), 0), 1)
+        playback.zoomAnchor = UnitPoint(x: x, y: y)
+        playback.zoomedItemID = itemID
+    }
 
     init(
         items: [MediaItem],
@@ -266,6 +318,8 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     // MARK: - UIScrollViewDelegate
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        playback.zoomedItemID = nil
+        playback.zoomAnchor = .center
         // A finger always wins: park any in-flight programmatic animation at
         // its current on-screen position so the drag continues from where the
         // photo actually is, instead of fighting the animation.
