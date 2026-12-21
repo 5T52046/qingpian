@@ -1082,7 +1082,7 @@ struct MediaPreviewPage: View {
             }
             .frame(width: proxy.size.width, height: proxy.size.height)
             .scaleEffect(
-                isZoomed ? 2.5 : 1,
+                isZoomed ? playback.zoomScale : 1,
                 anchor: isZoomed ? playback.zoomAnchor : .center
             )
             .animation(

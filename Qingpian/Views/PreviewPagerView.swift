@@ -16,6 +16,7 @@ final class PreviewPlaybackState: ObservableObject {
     /// the pager itself.
     @Published var pullOffset: CGSize = .zero
     @Published var zoomedItemID: MediaItem.ID?
+    @Published var zoomScale: CGFloat = 1
     @Published var zoomAnchor: UnitPoint = .center
 
     init(activeID: MediaItem.ID? = nil, player: AVPlayer? = nil) {
@@ -101,6 +102,13 @@ struct PreviewPagerView: UIViewRepresentable {
         collectionView.addGestureRecognizer(doubleTap)
         collectionView.addGestureRecognizer(singleTap)
 
+        let pinch = UIPinchGestureRecognizer(
+            target: controller,
+            action: #selector(PreviewPagerController.handlePinch(_:))
+        )
+        pinch.cancelsTouchesInView = false
+        collectionView.addGestureRecognizer(pinch)
+
         controller.reload()
         return collectionView
     }
@@ -143,6 +151,7 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     private var dragStartIndex: Int
     private var pendingTargetIndex: Int?
     private var progress: CGFloat
+    private var pinchStartScale: CGFloat = 1
 
     /// Page the user is actually looking at, read from the live offset.
     /// `settle` callbacks can be missed while deceleration is interrupted by
@@ -179,17 +188,80 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
         let itemID = items[index].id
         if playback.zoomedItemID == itemID {
             playback.zoomedItemID = nil
+            playback.zoomScale = 1
             playback.zoomAnchor = .center
             return
         }
+        playback.zoomAnchor = zoomAnchor(
+            for: recognizer,
+            at: index,
+            in: collectionView
+        )
+        playback.zoomScale = 2.5
+        playback.zoomedItemID = itemID
+    }
+
+    @objc func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
+        guard let collectionView,
+              collectionView.bounds.width > 0,
+              !items.isEmpty else { return }
+
+        switch recognizer.state {
+        case .began:
+            let stride = pageStride(of: collectionView)
+            let index = min(
+                max(Int((collectionView.contentOffset.x / stride).rounded()), 0),
+                items.count - 1
+            )
+            let itemID = items[index].id
+            if playback.zoomedItemID != itemID {
+                playback.zoomScale = 1
+            }
+            playback.zoomAnchor = zoomAnchor(
+                for: recognizer,
+                at: index,
+                in: collectionView
+            )
+            playback.zoomedItemID = itemID
+            pinchStartScale = playback.zoomScale
+            collectionView.isScrollEnabled = false
+            collectionView.panGestureRecognizer.isEnabled = false
+        case .changed:
+            let proposed = pinchStartScale * recognizer.scale
+            if proposed < 1 {
+                // Rubber-band below 1x; release animates back to fit.
+                let overshoot = 1 - proposed
+                playback.zoomScale = max(0.85, 1 - overshoot * 0.35)
+            } else {
+                playback.zoomScale = min(4, proposed)
+            }
+        case .ended, .cancelled, .failed:
+            collectionView.isScrollEnabled = true
+            collectionView.panGestureRecognizer.isEnabled = true
+            if playback.zoomScale <= 1.001 {
+                playback.zoomedItemID = nil
+                playback.zoomScale = 1
+                playback.zoomAnchor = .center
+            } else {
+                playback.zoomScale = min(playback.zoomScale, 4)
+            }
+        default:
+            break
+        }
+    }
+
+    private func zoomAnchor(
+        for recognizer: UIGestureRecognizer,
+        at index: Int,
+        in collectionView: UICollectionView
+    ) -> UnitPoint {
         let indexPath = IndexPath(item: index, section: 0)
         let cell = collectionView.cellForItem(at: indexPath)
-        let pagePoint = cell.map { recognizer.location(in: $0) }
+        let point = cell.map { recognizer.location(in: $0) }
             ?? recognizer.location(in: collectionView)
-        let x = min(max(pagePoint.x / max(collectionView.bounds.width, 1), 0), 1)
-        let y = min(max(pagePoint.y / max(collectionView.bounds.height, 1), 0), 1)
-        playback.zoomAnchor = UnitPoint(x: x, y: y)
-        playback.zoomedItemID = itemID
+        let x = min(max(point.x / max(collectionView.bounds.width, 1), 0), 1)
+        let y = min(max(point.y / max(collectionView.bounds.height, 1), 0), 1)
+        return UnitPoint(x: x, y: y)
     }
 
     init(
@@ -319,6 +391,7 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
         playback.zoomedItemID = nil
+        playback.zoomScale = 1
         playback.zoomAnchor = .center
         // A finger always wins: park any in-flight programmatic animation at
         // its current on-screen position so the drag continues from where the
