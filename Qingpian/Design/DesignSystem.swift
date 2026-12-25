@@ -3,7 +3,7 @@ import UIKit
 
 enum AppAppearance: String, CaseIterable, Identifiable {
     static let storageKey = "appearance.mode"
-    static let defaultValue: AppAppearance = .light
+    static let defaultValue: AppAppearance = .system
 
     case light
     case dark

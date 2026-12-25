@@ -83,8 +83,8 @@ final class CleanupSessionTests: XCTestCase {
         XCTAssertEqual(playback.activeVideoID, "two")
     }
 
-    func testAppearanceDefaultsToLightAndMapsEveryMode() {
-        XCTAssertEqual(AppAppearance.defaultValue, .light)
+    func testAppearanceDefaultsToSystemAndMapsEveryMode() {
+        XCTAssertEqual(AppAppearance.defaultValue, .system)
         XCTAssertEqual(AppAppearance.light.colorScheme, .light)
         XCTAssertEqual(AppAppearance.dark.colorScheme, .dark)
         XCTAssertNil(AppAppearance.system.colorScheme)

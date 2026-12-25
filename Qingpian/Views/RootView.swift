@@ -41,6 +41,7 @@ struct RootView: View {
         }
         .tint(AppColor.brandPrimary)
         .environment(\.colorScheme, effectiveColorScheme)
+        .preferredColorScheme(appearance.colorScheme)
         .onChange(of: effectiveColorScheme, initial: true) { _, scheme in
             StatusBarStyleModel.shared.setFallback(
                 scheme == .dark ? .lightContent : .darkContent
