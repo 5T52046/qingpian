@@ -204,7 +204,12 @@ struct MediaPreviewView: View {
                     onDidEndDragging: {
                         coordinator.pagerDidEndDragging()
                     },
-                    onToggleChrome: toggleChrome
+                    onToggleChrome: toggleChrome,
+                    onScrubBegan: beginScrub,
+                    onScrubChanged: { fraction in
+                        scrub(to: fraction)
+                    },
+                    onScrubEnded: endScrub
                 )
                 .ignoresSafeArea()
                 .accessibilityIdentifier("mediaPreview.pager")

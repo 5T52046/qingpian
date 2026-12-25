@@ -41,6 +41,9 @@ struct PreviewPagerView: UIViewRepresentable {
     var onWillBeginDragging: () -> Void
     var onDidEndDragging: () -> Void
     var onToggleChrome: () -> Void
+    var onScrubBegan: () -> Void
+    var onScrubChanged: (CGFloat) -> Void
+    var onScrubEnded: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator()
@@ -88,6 +91,9 @@ struct PreviewPagerView: UIViewRepresentable {
         controller.onWillBeginDragging = onWillBeginDragging
         controller.onDidEndDragging = onDidEndDragging
         controller.onToggleChrome = onToggleChrome
+        controller.onScrubBegan = onScrubBegan
+        controller.onScrubChanged = onScrubChanged
+        controller.onScrubEnded = onScrubEnded
 
         let doubleTap = UITapGestureRecognizer(
             target: controller,
@@ -129,6 +135,9 @@ struct PreviewPagerView: UIViewRepresentable {
         controller.onWillBeginDragging = onWillBeginDragging
         controller.onDidEndDragging = onDidEndDragging
         controller.onToggleChrome = onToggleChrome
+        controller.onScrubBegan = onScrubBegan
+        controller.onScrubChanged = onScrubChanged
+        controller.onScrubEnded = onScrubEnded
         controller.update(items: items)
     }
 
@@ -162,6 +171,9 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     private var progress: CGFloat
     private var pinchStartScale: CGFloat = 1
     private var longPressWasPlaying = false
+    private var longPressIsScrubbing = false
+    private var longPressStartX: CGFloat = 0
+    private var longPressStartFraction: CGFloat = 0
 
     /// Page the user is actually looking at, read from the live offset.
     /// `settle` callbacks can be missed while deceleration is interrupted by
@@ -179,6 +191,9 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     var onWillBeginDragging: (() -> Void)?
     var onDidEndDragging: (() -> Void)?
     var onToggleChrome: (() -> Void)?
+    var onScrubBegan: (() -> Void)?
+    var onScrubChanged: ((CGFloat) -> Void)?
+    var onScrubEnded: (() -> Void)?
 
     @objc func handleSingleTap(_ recognizer: UITapGestureRecognizer) {
         guard recognizer.state == .ended else { return }
@@ -229,7 +244,34 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
         switch recognizer.state {
         case .began:
             beginFastForward()
+            guard playback.isFastForwarding,
+                  let player = playback.player,
+                  let duration = player.currentItem?.duration.seconds,
+                  duration.isFinite,
+                  duration > 0 else { return }
+            longPressStartX = recognizer.location(in: collectionView).x
+            longPressStartFraction = CGFloat(
+                max(0, min(1, player.currentTime().seconds / duration))
+            )
+        case .changed:
+            guard longPressWasPlaying else { return }
+            let x = recognizer.location(in: collectionView).x
+            if !longPressIsScrubbing,
+               abs(x - longPressStartX) > 8 {
+                longPressIsScrubbing = true
+                endFastForward()
+                onScrubBegan?()
+            }
+            guard longPressIsScrubbing else { return }
+            let width = max(collectionView.bounds.width, 1)
+            let fraction = longPressStartFraction + (x - longPressStartX) / width
+            onScrubChanged?(min(max(fraction, 0), 1))
         case .ended, .cancelled, .failed:
+            let wasScrubbing = longPressIsScrubbing
+            longPressIsScrubbing = false
+            if wasScrubbing {
+                onScrubEnded?()
+            }
             endFastForward()
         default:
             break
