@@ -55,8 +55,10 @@ struct MediaPreviewView: View {
     var onPullEnded: ((Bool) -> Void)? = nil
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var systemColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @AppStorage(AppAppearance.storageKey)
+    private var appearanceRawValue = AppAppearance.defaultValue.rawValue
     @State private var selectedItemID: MediaItem.ID
     @StateObject private var coordinator: PreviewScrollCoordinator
     @StateObject private var playback: PreviewPlaybackState
@@ -169,13 +171,19 @@ struct MediaPreviewView: View {
         return items.firstIndex { $0.id == currentItem.id } ?? 0
     }
 
+    private var colorScheme: ColorScheme {
+        let appearance = AppAppearance(rawValue: appearanceRawValue)
+            ?? AppAppearance.defaultValue
+        return appearance.colorScheme ?? systemColorScheme
+    }
+
     var body: some View {
         ZStack {
             // The gallery overlay normally supplies the canvas, but when the
-            // chrome hides we must paint black ourselves so the overlay's
-            // light background cannot show through the status bar area.
+            // chrome hides we still need to paint the same canvas color so the
+            // overlay's background cannot show through the status bar area.
             if drawsBackground || hidesChrome {
-                (hidesChrome ? Color.black : previewBackgroundColor)
+                previewBackgroundColor
                     .ignoresSafeArea()
                     .opacity(
                         Double(min(max(presentationProgress, 0), 1))

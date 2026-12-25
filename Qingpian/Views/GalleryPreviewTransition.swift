@@ -246,13 +246,21 @@ struct GalleryPreviewOverlay: View {
     let onPullAnchor: (CGPoint) -> Void
     let onPullEnded: (Bool) -> Void
 
-    @Environment(\.colorScheme) private var colorScheme
+    @Environment(\.colorScheme) private var systemColorScheme
+    @AppStorage(AppAppearance.storageKey)
+    private var appearanceRawValue = AppAppearance.defaultValue.rawValue
     @State private var openingProgress: CGFloat = 0
     @State private var isOpening = true
     /// Landing rect captured when the pull starts, so a late grid update
     /// cannot move the target while the hero is in the air.
     @State private var frozenDismissalFrame: CGRect?
     @State private var openingTask: Task<Void, Never>?
+
+    private var colorScheme: ColorScheme {
+        let appearance = AppAppearance(rawValue: appearanceRawValue)
+            ?? AppAppearance.defaultValue
+        return appearance.colorScheme ?? systemColorScheme
+    }
 
     private var currentItemID: MediaItem.ID {
         session.currentItemID
