@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		A9D1A2000000000000000001 /* PreviewPagerPlaybackTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9D1A2000000000000000002 /* PreviewPagerPlaybackTests.swift */; };
 		01910E2640B2042FDA0EFCB4 /* GalleryMasonryMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 862B449DE31737A4DAA832AD /* GalleryMasonryMathTests.swift */; };
 		06698F119E0D9B5B82205A7A /* ThumbnailRailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B395745BE689C1B5474B80F4 /* ThumbnailRailView.swift */; };
 		21261E379E6869BF698B257B /* DesignSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4143E85DC5241868AB9DEB0 /* DesignSystem.swift */; };
@@ -62,6 +63,7 @@
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXFileReference section */
+		A9D1A2000000000000000002 /* PreviewPagerPlaybackTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewPagerPlaybackTests.swift; sourceTree = "<group>"; };
 		044E846E7EE52ED60127D58F /* MarkLiftGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MarkLiftGeometryTests.swift; sourceTree = "<group>"; };
 		076248D62BC5EE0028E87F2C /* FolderBookmarkStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FolderBookmarkStore.swift; sourceTree = "<group>"; };
 		0E3BB84D2BD840890E5C514D /* PreviewHeroGeometryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PreviewHeroGeometryTests.swift; sourceTree = "<group>"; };
@@ -156,6 +158,7 @@
 				13000109B402A4E9F23C478C /* MediaScannerTests.swift */,
 				0E3BB84D2BD840890E5C514D /* PreviewHeroGeometryTests.swift */,
 				5EC53A9DA9029A1922257EE3 /* PreviewScrollMathTests.swift */,
+				A9D1A2000000000000000002 /* PreviewPagerPlaybackTests.swift */,
 			);
 			path = QingpianTests;
 			sourceTree = "<group>";
@@ -403,6 +406,7 @@
 				426491E189D323D53AD6843A /* MediaScannerTests.swift in Sources */,
 				FBFAB6606E8DDE6201CBBE26 /* PreviewHeroGeometryTests.swift in Sources */,
 				3FE2711A25BBD10938FE3C4E /* PreviewScrollMathTests.swift in Sources */,
+				A9D1A2000000000000000001 /* PreviewPagerPlaybackTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

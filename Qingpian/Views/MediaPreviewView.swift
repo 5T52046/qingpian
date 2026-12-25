@@ -1211,6 +1211,19 @@ private struct PreviewVideo: View {
             if playback.activeID == item.id, let player = playback.player {
                 PlayerSurface(player: player)
             }
+
+            if playback.activeID == item.id, playback.isFastForwarding {
+                Text("2×")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .padding(.horizontal, 10)
+                    .padding(.vertical, 6)
+                    .background(.black.opacity(0.55), in: Capsule())
+                    .allowsHitTesting(false)
+                    .accessibilityIdentifier("preview.fastForward")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .padding(.top, 84)
+            }
         }
         .task(id: item.thumbnailCacheKey) {
             guard poster == nil else { return }

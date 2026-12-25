@@ -18,6 +18,7 @@ final class PreviewPlaybackState: ObservableObject {
     @Published var zoomedItemID: MediaItem.ID?
     @Published var zoomScale: CGFloat = 1
     @Published var zoomAnchor: UnitPoint = .center
+    @Published var isFastForwarding = false
 
     init(activeID: MediaItem.ID? = nil, player: AVPlayer? = nil) {
         self.activeID = activeID
@@ -109,6 +110,14 @@ struct PreviewPagerView: UIViewRepresentable {
         pinch.cancelsTouchesInView = false
         collectionView.addGestureRecognizer(pinch)
 
+        let longPress = UILongPressGestureRecognizer(
+            target: controller,
+            action: #selector(PreviewPagerController.handleLongPress(_:))
+        )
+        longPress.minimumPressDuration = 0.5
+        longPress.cancelsTouchesInView = false
+        collectionView.addGestureRecognizer(longPress)
+
         controller.reload()
         return collectionView
     }
@@ -152,6 +161,7 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     private var pendingTargetIndex: Int?
     private var progress: CGFloat
     private var pinchStartScale: CGFloat = 1
+    private var longPressWasPlaying = false
 
     /// Page the user is actually looking at, read from the live offset.
     /// `settle` callbacks can be missed while deceleration is interrupted by
@@ -199,6 +209,52 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
         )
         playback.zoomScale = 2.5
         playback.zoomedItemID = itemID
+    }
+
+    @objc func handleLongPress(_ recognizer: UILongPressGestureRecognizer) {
+        guard let collectionView,
+              collectionView.bounds.width > 0,
+              !items.isEmpty else { return }
+        let stride = pageStride(of: collectionView)
+        let index = min(
+            max(Int((collectionView.contentOffset.x / stride).rounded()), 0),
+            items.count - 1
+        )
+        guard items[index].kind == .video,
+              playback.player != nil else {
+            endFastForward()
+            return
+        }
+
+        switch recognizer.state {
+        case .began:
+            beginFastForward()
+        case .ended, .cancelled, .failed:
+            endFastForward()
+        default:
+            break
+        }
+    }
+
+    func beginFastForward() {
+        guard !playback.isFastForwarding,
+              let player = playback.player,
+              player.rate > 0 else { return }
+        longPressWasPlaying = true
+        playback.isFastForwarding = true
+        player.rate = 2.0
+    }
+
+    func endFastForward() {
+        guard playback.isFastForwarding else {
+            longPressWasPlaying = false
+            return
+        }
+        playback.isFastForwarding = false
+        if longPressWasPlaying, let player = playback.player, player.rate > 0 {
+            player.rate = 1.0
+        }
+        longPressWasPlaying = false
     }
 
     @objc func handlePinch(_ recognizer: UIPinchGestureRecognizer) {
@@ -390,6 +446,7 @@ final class PreviewPagerController: NSObject, UICollectionViewDataSource, UIColl
     // MARK: - UIScrollViewDelegate
 
     func scrollViewWillBeginDragging(_ scrollView: UIScrollView) {
+        endFastForward()
         playback.zoomedItemID = nil
         playback.zoomScale = 1
         playback.zoomAnchor = .center
