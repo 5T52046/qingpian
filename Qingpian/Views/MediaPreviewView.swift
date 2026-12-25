@@ -172,10 +172,10 @@ struct MediaPreviewView: View {
     var body: some View {
         ZStack {
             // The gallery overlay normally supplies the canvas, but when the
-            // chrome hides we still need to paint the same canvas color so the
-            // overlay's background cannot show through the status bar area.
+            // chrome hides we must paint black ourselves so the overlay's
+            // light background cannot show through the status bar area.
             if drawsBackground || hidesChrome {
-                previewBackgroundColor
+                (hidesChrome ? Color.black : previewBackgroundColor)
                     .ignoresSafeArea()
                     .opacity(
                         Double(min(max(presentationProgress, 0), 1))
