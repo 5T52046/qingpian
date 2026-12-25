@@ -1099,7 +1099,7 @@ struct MediaPreviewPage: View {
                 anchor: isZoomed ? playback.zoomAnchor : .center
             )
             .animation(
-                .spring(response: 0.34, dampingFraction: 0.86),
+                .easeOut(duration: 0.28),
                 value: playback.zoomedItemID
             )
             .offset(
